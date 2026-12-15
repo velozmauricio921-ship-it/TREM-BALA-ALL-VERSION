@@ -5,12 +5,24 @@ from PIL import Image, ImageEnhance, ImageOps
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ICONS = os.path.dirname(HERE)
+SIZE = (1024, 1024)
 
-source = Image.open(os.path.join(ICONS, "AppIcon1024.png")).convert("RGB")
-if source.size != (1024, 1024):
-    source = source.resize((1024, 1024), Image.Resampling.LANCZOS)
 
-ImageEnhance.Brightness(source).enhance(0.72).save(
-    os.path.join(ICONS, "AppIcon1024-dark.png"))
-ImageOps.grayscale(source).save(os.path.join(ICONS, "AppIcon1024-tinted.png"))
+def compact(image):
+    return image.quantize(
+        colors=256,
+        method=Image.Quantize.FASTOCTREE,
+        dither=Image.Dither.FLOYDSTEINBERG,
+    ).convert("RGB")
+
+
+source = Image.open(os.path.join(HERE, "TremBalaSource.png")).convert("RGB")
+if source.size != SIZE:
+    source = source.resize(SIZE, Image.Resampling.LANCZOS)
+
+compact(source).save(os.path.join(ICONS, "AppIcon1024.png"), optimize=True)
+compact(ImageEnhance.Brightness(source).enhance(0.72)).save(
+    os.path.join(ICONS, "AppIcon1024-dark.png"), optimize=True)
+compact(ImageOps.grayscale(source).convert("RGB")).save(
+    os.path.join(ICONS, "AppIcon1024-tinted.png"), optimize=True)
 
