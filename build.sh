@@ -9,6 +9,7 @@ ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 cd "$ROOT"
 MINIMUM_IOS_VERSION=15.0
 FINAL_IPA=${WQFILES_FINAL_IPA:-TREM-BALA.ipa}
+TROLLSTORE_IPA=${WQFILES_TROLLSTORE_IPA:-}
 
 # Publish only after the host regression suite passes. The packaged artifact
 # still needs device validation, but this prevents a known-broken source tree
@@ -42,6 +43,9 @@ if [[ ! -d "$FINAL_DIR" ]]; then
     echo "final IPA directory does not exist: $FINAL_DIR" >&2
     exit 1
 fi
+if [[ -n "$TROLLSTORE_IPA" && "$TROLLSTORE_IPA" != /* ]]; then
+    TROLLSTORE_IPA="$ROOT/$TROLLSTORE_IPA"
+fi
 
 plist_value() {
     plutil -extract "$1" raw -o - "$2"
@@ -51,6 +55,13 @@ fail() {
     echo "build validation failed: $*" >&2
     exit 1
 }
+
+if [[ -n "$TROLLSTORE_IPA" && ! -d "$(dirname -- "$TROLLSTORE_IPA")" ]]; then
+    fail "TrollStore IPA directory does not exist: $(dirname -- "$TROLLSTORE_IPA")"
+fi
+if [[ -n "$TROLLSTORE_IPA" && "$TROLLSTORE_IPA" == "$FINAL_IPA" ]]; then
+    fail "TrollStore IPA path must differ from the regular IPA path"
+fi
 
 # Every action WQShortcuts.swift declares has to be in the metadata: a file
 # that is there but lists nothing gives an app without actions.
@@ -75,6 +86,13 @@ ENTITLEMENTS=${WQ_ENTITLEMENTS:-$ROOT/entitlements.plist}
 [[ -f "$ENTITLEMENTS" ]] || fail "entitlements file not found: $ENTITLEMENTS"
 APP_GROUP=$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' "$ENTITLEMENTS")
 [[ -n "$APP_GROUP" ]] || fail "$(basename "$ENTITLEMENTS") has no App Group"
+TROLLSTORE_ENTITLEMENTS=${WQ_TROLLSTORE_ENTITLEMENTS:-$ROOT/entitlements-trollstore.plist}
+TROLLSTORE_APP_GROUP=""
+if [[ -n "$TROLLSTORE_IPA" ]]; then
+    [[ -f "$TROLLSTORE_ENTITLEMENTS" ]] || fail "TrollStore entitlements file not found: $TROLLSTORE_ENTITLEMENTS"
+    TROLLSTORE_APP_GROUP=$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' "$TROLLSTORE_ENTITLEMENTS")
+    [[ "$TROLLSTORE_APP_GROUP" == "$APP_GROUP" ]] || fail "TrollStore entitlements must use the same App Group"
+fi
 # WQ Files' folder (Backups, AppBackups) shows in the Files app only with both
 # keys on; 0.9.12 and 0.9.13 shipped without it.
 for key in UIFileSharingEnabled LSSupportsOpeningDocumentsInPlace; do
@@ -87,11 +105,19 @@ done
 OUT=$(mktemp -d "$FINAL_DIR/.WQFiles-build.XXXXXX")
 IPA_TMP=$(mktemp "$FINAL_DIR/.WQFiles.ipa.XXXXXX")
 rm -f -- "$IPA_TMP"
+TROLLSTORE_IPA_TMP=""
+if [[ -n "$TROLLSTORE_IPA" ]]; then
+    TROLLSTORE_IPA_TMP=$(mktemp "$(dirname -- "$TROLLSTORE_IPA")/.TREM-BALA-trollstore.ipa.XXXXXX")
+    rm -f -- "$TROLLSTORE_IPA_TMP"
+fi
 CHECK_DIR=""
+TROLLSTORE_CHECK_DIR=""
 cleanup() {
     if [[ -n "${OUT:-}" && -d "$OUT" ]]; then rm -rf -- "$OUT"; fi
     if [[ -n "${IPA_TMP:-}" && -e "$IPA_TMP" ]]; then rm -f -- "$IPA_TMP"; fi
+    if [[ -n "${TROLLSTORE_IPA_TMP:-}" && -e "$TROLLSTORE_IPA_TMP" ]]; then rm -f -- "$TROLLSTORE_IPA_TMP"; fi
     if [[ -n "${CHECK_DIR:-}" && -d "$CHECK_DIR" ]]; then rm -rf -- "$CHECK_DIR"; fi
+    if [[ -n "${TROLLSTORE_CHECK_DIR:-}" && -d "$TROLLSTORE_CHECK_DIR" ]]; then rm -rf -- "$TROLLSTORE_CHECK_DIR"; fi
 }
 trap cleanup EXIT
 
@@ -147,23 +173,17 @@ xcrun appintentsmetadataprocessor --output "$APP" --toolchain-dir "$SWIFT_TOOLCH
     --force >"$OUT/appintents.log" 2>&1 || { cat "$OUT/appintents.log" >&2; fail "the Shortcuts metadata could not be written"; }
 [[ -f "$APP/Metadata.appintents/extract.actionsdata" ]] || fail "the app has no Shortcuts metadata (Metadata.appintents)"
 check_shortcut_actions "$APP"
-# App icon with the iOS 18+ dark and tinted variants (issue #47): a catalog
-# built from icons/ and compiled by actool into Assets.car plus the classic
-# PNGs; its CFBundleIcons replace the plain PNG list in Info.plist.
+# Compile the single app icon into Assets.car and the classic PNG sizes.
 ICON_CATALOG="$OUT/Icons.xcassets"
 mkdir -p "$ICON_CATALOG/AppIcon.appiconset"
-cp icons/AppIcon1024.png icons/AppIcon1024-dark.png icons/AppIcon1024-tinted.png "$ICON_CATALOG/AppIcon.appiconset/"
+cp icons/AppIcon1024.png "$ICON_CATALOG/AppIcon.appiconset/"
 cat > "$ICON_CATALOG/Contents.json" <<'JSON'
 { "info" : { "author" : "xcode", "version" : 1 } }
 JSON
 cat > "$ICON_CATALOG/AppIcon.appiconset/Contents.json" <<'JSON'
 {
   "images" : [
-    { "filename" : "AppIcon1024.png", "idiom" : "universal", "platform" : "ios", "size" : "1024x1024" },
-    { "appearances" : [ { "appearance" : "luminosity", "value" : "dark" } ],
-      "filename" : "AppIcon1024-dark.png", "idiom" : "universal", "platform" : "ios", "size" : "1024x1024" },
-    { "appearances" : [ { "appearance" : "luminosity", "value" : "tinted" } ],
-      "filename" : "AppIcon1024-tinted.png", "idiom" : "universal", "platform" : "ios", "size" : "1024x1024" }
+        { "filename" : "AppIcon1024.png", "idiom" : "universal", "platform" : "ios", "size" : "1024x1024" }
   ],
   "info" : { "author" : "xcode", "version" : 1 }
 }
@@ -243,6 +263,32 @@ unzip -tqq "$IPA_TMP"
 CHECK_DIR=$(mktemp -d "$OUT/ipa-check.XXXXXX")
 unzip -q "$IPA_TMP" -d "$CHECK_DIR"
 validate_app "$CHECK_DIR/Payload/WQFiles.app"
+
+if [[ -n "$TROLLSTORE_IPA" ]]; then
+    TROLLSTORE_OUT="$OUT/trollstore"
+    TROLLSTORE_APP="$TROLLSTORE_OUT/Payload/WQFiles.app"
+    mkdir -p "$(dirname -- "$TROLLSTORE_APP")"
+    cp -R "$APP" "$TROLLSTORE_APP"
+    codesign -f -s - --entitlements "$TROLLSTORE_ENTITLEMENTS" "$TROLLSTORE_APP"
+    (cd "$TROLLSTORE_OUT" && zip -qry "$TROLLSTORE_IPA_TMP" Payload)
+    unzip -tqq "$TROLLSTORE_IPA_TMP"
+    TROLLSTORE_CHECK_DIR=$(mktemp -d "$OUT/trollstore-check.XXXXXX")
+    unzip -q "$TROLLSTORE_IPA_TMP" -d "$TROLLSTORE_CHECK_DIR"
+    TROLLSTORE_APP_CHECK="$TROLLSTORE_CHECK_DIR/Payload/WQFiles.app"
+    validate_app "$TROLLSTORE_APP_CHECK"
+    TROLLSTORE_SIGNED_ENTITLEMENTS=$(codesign -d --entitlements :- "$TROLLSTORE_APP_CHECK" 2>&1) || \
+        fail "unable to inspect TrollStore entitlements"
+    [[ "$TROLLSTORE_SIGNED_ENTITLEMENTS" == *"$TROLLSTORE_APP_GROUP"* ]] || \
+        fail "TrollStore app is missing required App Group $TROLLSTORE_APP_GROUP"
+    [[ "$TROLLSTORE_SIGNED_ENTITLEMENTS" == *"application-identifier"* ]] || \
+        fail "TrollStore app is missing application-identifier"
+fi
+
 mv -f -- "$IPA_TMP" "$FINAL_IPA"
 IPA_TMP=""
 echo "wrote $FINAL_IPA"
+if [[ -n "$TROLLSTORE_IPA" ]]; then
+    mv -f -- "$TROLLSTORE_IPA_TMP" "$TROLLSTORE_IPA"
+    TROLLSTORE_IPA_TMP=""
+    echo "wrote $TROLLSTORE_IPA"
+fi
