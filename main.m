@@ -8471,17 +8471,17 @@ static void wq_setup_hotdog_carrier(UIViewController *host, UIView *source, void
     WQNavigationController *patchesNav = [[WQNavigationController alloc] initWithRootViewController:patches];
 
     homeNav.tabBarItem = [[UITabBarItem alloc] initWithTitle:WQLocalizedNullable(@"Home")
-        image:[UIImage systemImageNamed:@"house.fill"] tag:0];
+        image:[UIImage systemImageNamed:@"doc.text"] tag:4];
     appsNav.tabBarItem = [[UITabBarItem alloc] initWithTitle:WQLocalizedNullable(@"Apps")
         image:[UIImage systemImageNamed:@"square.grid.3x3.fill"] tag:1];
     cleanNav.tabBarItem = [[UITabBarItem alloc] initWithTitle:WQLocalizedNullable(@"Clean")
         image:[UIImage systemImageNamed:@"sparkles"] tag:2];
     vaultNav.tabBarItem = [[UITabBarItem alloc] initWithTitle:WQLocalizedNullable(@"Backups")
         image:[UIImage systemImageNamed:@"clock.arrow.circlepath"] tag:3];
-    patchesNav.tabBarItem = [[UITabBarItem alloc] initWithTitle:WQLocalizedNullable(@"Patches")
-        image:[UIImage systemImageNamed:@"bandage.fill"] tag:4];
+    patchesNav.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"External"
+        image:[UIImage systemImageNamed:@"bandage.fill"] tag:0];
 
-    self.viewControllers = @[homeNav, appsNav, cleanNav, vaultNav, patchesNav];
+    self.viewControllers = @[patchesNav, appsNav, cleanNav, vaultNav, homeNav];
     self.selectedIndex = 0;
     self.delegate = self;
     self.tabBar.tintColor = wq_theme_accent();
