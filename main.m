@@ -8462,11 +8462,13 @@ static void wq_setup_hotdog_carrier(UIViewController *host, UIView *source, void
     WQAppsViewController *apps = [WQAppsViewController new];
     WQCacheCleanerViewController *clean = [WQCacheCleanerViewController new];
     WQPrismVaultViewController *vault = [WQPrismVaultViewController new];
+    WQPatchViewController *patches = [WQPatchViewController new];
 
     WQNavigationController *homeNav = [[WQNavigationController alloc] initWithRootViewController:home];
     WQNavigationController *appsNav = [[WQNavigationController alloc] initWithRootViewController:apps];
     WQNavigationController *cleanNav = [[WQNavigationController alloc] initWithRootViewController:clean];
     WQNavigationController *vaultNav = [[WQNavigationController alloc] initWithRootViewController:vault];
+    WQNavigationController *patchesNav = [[WQNavigationController alloc] initWithRootViewController:patches];
 
     homeNav.tabBarItem = [[UITabBarItem alloc] initWithTitle:WQLocalizedNullable(@"Home")
         image:[UIImage systemImageNamed:@"house.fill"] tag:0];
@@ -8476,8 +8478,10 @@ static void wq_setup_hotdog_carrier(UIViewController *host, UIView *source, void
         image:[UIImage systemImageNamed:@"sparkles"] tag:2];
     vaultNav.tabBarItem = [[UITabBarItem alloc] initWithTitle:WQLocalizedNullable(@"Backups")
         image:[UIImage systemImageNamed:@"clock.arrow.circlepath"] tag:3];
+    patchesNav.tabBarItem = [[UITabBarItem alloc] initWithTitle:WQLocalizedNullable(@"Patches")
+        image:[UIImage systemImageNamed:@"bandage.fill"] tag:4];
 
-    self.viewControllers = @[homeNav, appsNav, cleanNav, vaultNav];
+    self.viewControllers = @[homeNav, appsNav, cleanNav, vaultNav, patchesNav];
     self.selectedIndex = 0;
     self.delegate = self;
     self.tabBar.tintColor = wq_theme_accent();
@@ -9222,15 +9226,6 @@ static UIViewController *wq_make_root_view_controller(void)
     return [[WQNavigationController alloc] initWithRootViewController:[WQRootViewController new]];
 }
 
-static void wq_open_patches_after_login(UIViewController *root)
-{
-    UIViewController *container = root;
-    if ([container isKindOfClass:UITabBarController.class])
-        container = ((UITabBarController *)container).selectedViewController;
-    if ([container isKindOfClass:UINavigationController.class])
-        [(UINavigationController *)container pushViewController:[WQPatchViewController new] animated:NO];
-}
-
 static UIViewController *wq_top_view_controller(void);
 
 @interface WQSceneDelegate : UIResponder <UIWindowSceneDelegate>
@@ -9245,7 +9240,7 @@ static void wq_baij_store_auth_setup(WQSceneDelegate *delegate, UIWindow *window
     delegate.authGate = gate;
     __weak typeof(delegate) weakDelegate = delegate;
     __weak WQAuthGateViewController *weakGate = gate;
-    gate.onAuthenticated = ^(NSURL *pendingURL) {
+    gate.onAuthenticated = ^(__unused NSURL *pendingURL) {
         WQSceneDelegate *strongDelegate = weakDelegate;
         if (!strongDelegate.window) return;
         if (!wq_auth_has_valid_session()) {
@@ -9253,7 +9248,6 @@ static void wq_baij_store_auth_setup(WQSceneDelegate *delegate, UIWindow *window
             return;
         }
         strongDelegate.window.rootViewController = wq_make_root_view_controller();
-        if (!pendingURL) wq_open_patches_after_login(strongDelegate.window.rootViewController);
         [strongDelegate applyThemeTint];
         wq_install_preloaded_patches();
     };

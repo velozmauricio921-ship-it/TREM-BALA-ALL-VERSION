@@ -96,6 +96,15 @@ static void wq_patch_save_state(NSString *folder, NSDictionary *state)
     [data writeToFile:[folder stringByAppendingPathComponent:@"state.json"] atomically:YES];
 }
 
+static void wq_patch_discard_write_backup(NSString *backupUnit, NSString *patchName)
+{
+    if (!backupUnit.length) return;
+    NSString *error = nil;
+    if (!wq_delete_backup(backupUnit, &error))
+        wq_log(@"patch %@: could not remove temporary write backup %@: %@", patchName, backupUnit.lastPathComponent,
+               error ?: @"unknown error");
+}
+
 static NSString *wq_patch_find_container(NSString *bundleID)
 {
     NSArray<NSString *> *roots = @[
@@ -166,8 +175,10 @@ static NSString *wq_patch_apply(NSDictionary *patch)
 
         NSString *error = nil;
         if (existed) {
-            if (!wq_write_from_file_with_backup(destination, source, NULL, &error))
+            NSString *transactionBackup = nil;
+            if (!wq_write_from_file_with_backup(destination, source, &transactionBackup, &error))
                 return error ?: [NSString stringWithFormat:@"Could not replace %@.", target];
+            wq_patch_discard_write_backup(transactionBackup, patch[@"name"]);
         } else {
             if (!wq_patch_make_parents(container, destination, &error)) return error;
             if (!wq_create_file_from(destination, source, &error))
@@ -203,8 +214,10 @@ static NSString *wq_patch_restore(NSDictionary *patch)
             if (![NSFileManager.defaultManager fileExistsAtPath:saved])
                 return [NSString stringWithFormat:@"The saved original for %@ is missing.", target];
             if (present) {
-                if (!wq_write_from_file_with_backup(destination, saved, NULL, &error))
+                NSString *transactionBackup = nil;
+                if (!wq_write_from_file_with_backup(destination, saved, &transactionBackup, &error))
                     return error ?: [NSString stringWithFormat:@"Could not restore %@.", target];
+                wq_patch_discard_write_backup(transactionBackup, patch[@"name"]);
             } else {
                 if (!wq_patch_make_parents(container, destination, &error)) return error;
                 if (!wq_create_file_from(destination, saved, &error))

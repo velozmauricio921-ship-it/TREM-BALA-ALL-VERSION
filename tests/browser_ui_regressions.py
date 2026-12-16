@@ -35,10 +35,15 @@ require(main, "strongDelegate.window.rootViewController = wq_make_root_view_cont
 auth_callback = main.split("gate.onAuthenticated = ^", 1)[1].split("gate.onAuthenticationExpired", 1)[0]
 if auth_callback.index("if (!wq_auth_has_valid_session())") > auth_callback.index("strongDelegate.window.rootViewController = wq_make_root_view_controller();"):
     raise AssertionError("the scene must recheck the KeyAuth session before opening the app")
+forbid(auth_callback, "wq_open_patches_after_login", "automatic navigation to Patches after login")
 design_rebuild = main.split("static void wq_apply_design(void)", 1)[1].split("#pragma mark - Full scan", 1)[0]
 require(design_rebuild, "if (!wq_auth_has_valid_session())", "design changes cannot reopen the app without a valid KeyAuth session")
-require(main, "if (!pendingURL) wq_open_patches_after_login(strongDelegate.window.rootViewController);",
-    "successful login opens Patches while preserving pending file routes")
+tabs = main.split("@implementation WQPrismTabController", 1)[1].split("#pragma mark - Classic start screen", 1)[0]
+require(tabs, 'WQPatchViewController *patches = [WQPatchViewController new];', "Patches has its own tab controller")
+require(tabs, 'initWithTitle:WQLocalizedNullable(@"Patches")', "Patches is labeled in the bottom tab bar")
+require(tabs, 'image:[UIImage systemImageNamed:@"bandage.fill"] tag:4', "Patches tab has its own icon")
+require(tabs, "self.viewControllers = @[homeNav, appsNav, cleanNav, vaultNav, patchesNav];", "Patches is included in the tab bar")
+require(tabs, "self.selectedIndex = 0;", "the app starts on Home")
 require(main, "strongDelegate.window.rootViewController = strongGate;", "expired login returns to the gate")
 require(main, "wq_install_preloaded_patches();", "bundled patches import at app launch")
 require(main, "wq_prepare_backup_storage();", "legacy backups migrate before app launch")
@@ -51,6 +56,13 @@ require(patches, "if (!packageID.length || [availableIDs containsObject:packageI
     "server-owned patches reconcile even if the defaults index is missing")
 require(patches, "if (candidates.count != 1) continue;", "legacy server imports are matched only when their name is unique")
 require(patches, "metadata[@\"serverPackageID\"] = packageID;", "legacy server imports acquire ownership before reconciliation")
+patch_apply = patches.split("static NSString *wq_patch_apply(", 1)[1].split("static NSString *wq_patch_restore(", 1)[0]
+patch_restore = patches.split("static NSString *wq_patch_restore(", 1)[1].split("static NSSet<NSString *> *wq_patch_reconcile_server_packages", 1)[0]
+for operation, body in (("apply", patch_apply), ("restore", patch_restore)):
+    require(body, "wq_write_from_file_with_backup(destination,", f"patch {operation} captures a transaction backup")
+    require(body, "&transactionBackup, &error)", f"patch {operation} receives its transaction backup unit")
+    require(body, "wq_patch_discard_write_backup(transactionBackup, patch[@\"name\"]);",
+        f"patch {operation} deletes the redundant backup after success")
 require(patches, 'UIImageView *avatar = [[UIImageView alloc] initWithImage:[UIImage imageNamed:@"AppIcon1024"]];',
     "Patches uses the TREM BALA icon asset")
 require(build_script, 'cp "$ROOT/icons/AppIcon1024.png" "$APP/AppIcon1024.png"',
