@@ -705,7 +705,7 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     [NSLayoutConstraint activateConstraints:@[
         [animatedLogo.widthAnchor constraintEqualToConstant:68], [animatedLogo.heightAnchor constraintEqualToConstant:68],
     ]];
-    if (!UIAccessibility.isReduceMotionEnabled) {
+    if (!UIAccessibilityIsReduceMotionEnabled()) {
         CAKeyframeAnimation *pulse = [CAKeyframeAnimation animationWithKeyPath:@"transform.scale"];
         pulse.values = @[@1.0, @1.045, @1.0];
         pulse.keyTimes = @[@0.0, @0.5, @1.0];
