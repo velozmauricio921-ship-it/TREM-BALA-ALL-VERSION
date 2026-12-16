@@ -68,6 +68,15 @@ require(patches, '#import <ImageIO/ImageIO.h>', "Patches can decode the supplied
 require(patches, "CGImageSourceCreateWithURL", "Patches decodes the animated banner")
 require(patches, 'URLForResource:@"PatchesBanner" withExtension:@"gif"', "Patches header loads the provided GIF")
 require(patches, "UIImage animatedImageWithImages:frames duration:duration", "Patches renders the GIF animation")
+require(patches, "[transparentAppearance configureWithTransparentBackground]", "banner can extend beneath the navigation bar")
+require(patches, "self.tableView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;",
+    "banner controls its top inset below the status bar")
+require(patches, "bannerFrame.heightAnchor constraintEqualToConstant:140", "banner fills the marked upper region")
+require(patches, "bannerFrame.leadingAnchor constraintEqualToAnchor:header.leadingAnchor", "banner spans edge to edge")
+require(patches, "content.topAnchor constraintEqualToAnchor:bannerFrame.bottomAnchor constant:12",
+    "brand content stays separated below the banner")
+require(patches, 'UIImageView *brandIcon = [[UIImageView alloc] initWithImage:[UIImage imageNamed:@"AppIcon1024"]];',
+    "TREM BALA logo remains beside the brand title")
 require(patches, 'self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;',
     "large Patches title is removed")
 require(patches, 'addButton.menu = _addMenu;', "the plus menu moves into the TREM BALA header")

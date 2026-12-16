@@ -21,27 +21,21 @@ static UIImage *wq_patch_animated_gif(NSURL *url)
 {
     CGImageSourceRef source = CGImageSourceCreateWithURL((__bridge CFURLRef)url, NULL);
     if (!source) return nil;
-    @try {
-        size_t count = CGImageSourceGetCount(source);
-        NSMutableArray<UIImage *> *frames = [NSMutableArray arrayWithCapacity:count];
-        NSTimeInterval duration = 0;
-        for (size_t index = 0; index < count; index++) {
-            NSDictionary *properties = CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(source, index, NULL));
-            NSDictionary *gif = properties[(NSString *)kCGImagePropertyGIFDictionary];
-            NSNumber *delay = gif[(NSString *)kCGImagePropertyGIFUnclampedDelayTime] ?: gif[(NSString *)kCGImagePropertyGIFDelayTime];
-            duration += MAX(0.02, delay.doubleValue);
-            CGImageRef frame = CGImageSourceCreateImageAtIndex(source, index, NULL);
-            if (!frame) continue;
-            [frames addObject:[UIImage imageWithCGImage:frame scale:UIScreen.mainScreen.scale orientation:UIImageOrientationUp]];
-            CGImageRelease(frame);
-        }
-        return frames.count > 1 ? [UIImage animatedImageWithImages:frames duration:duration] : nil;
-    } @catch (NSException *exception) {
-        wq_log(@"patch banner GIF animation failed; keeping static logo: %@", exception.reason ?: @"unknown error");
-        return nil;
-    } @finally {
-        CFRelease(source);
+    size_t count = CGImageSourceGetCount(source);
+    NSMutableArray<UIImage *> *frames = [NSMutableArray arrayWithCapacity:count];
+    NSTimeInterval duration = 0;
+    for (size_t index = 0; index < count; index++) {
+        NSDictionary *properties = CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(source, index, NULL));
+        NSDictionary *gif = properties[(NSString *)kCGImagePropertyGIFDictionary];
+        NSNumber *delay = gif[(NSString *)kCGImagePropertyGIFUnclampedDelayTime] ?: gif[(NSString *)kCGImagePropertyGIFDelayTime];
+        duration += MAX(0.02, delay.doubleValue);
+        CGImageRef frame = CGImageSourceCreateImageAtIndex(source, index, NULL);
+        if (!frame) continue;
+        [frames addObject:[UIImage imageWithCGImage:frame scale:UIScreen.mainScreen.scale orientation:UIImageOrientationUp]];
+        CGImageRelease(frame);
     }
+    CFRelease(source);
+    return frames.count > 1 ? [UIImage animatedImageWithImages:frames duration:duration] : nil;
 }
 
 static NSString *wq_patch_root(void)
@@ -687,8 +681,6 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     BOOL _serverSyncInFlight;
     NSTimer *_serverSyncTimer;
     UIMenu *_addMenu;
-    UIImageView *_gifBannerView;
-    BOOL _gifAnimationStarted;
 }
 
 - (void)viewDidLoad
@@ -696,14 +688,17 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     [super viewDidLoad];
     self.title = nil;
     self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
-    UINavigationBarAppearance *scrollEdge = [UINavigationBarAppearance new];
-    [scrollEdge configureWithTransparentBackground];
-    self.navigationController.navigationBar.scrollEdgeAppearance = scrollEdge;
     self.tableView.backgroundColor = [UIColor colorWithRed:0.018 green:0.035 blue:0.055 alpha:1.0];
     self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
     self.tableView.rowHeight = 158;
     self.tableView.estimatedRowHeight = 158;
     self.tableView.contentInset = UIEdgeInsetsMake(0, 0, 20, 0);
+    self.tableView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+    UINavigationBarAppearance *transparentAppearance = [UINavigationBarAppearance new];
+    [transparentAppearance configureWithTransparentBackground];
+    self.navigationItem.standardAppearance = transparentAppearance;
+    self.navigationItem.scrollEdgeAppearance = transparentAppearance;
+    self.navigationItem.compactAppearance = transparentAppearance;
     __weak typeof(self) weakSelf = self;
     UIAction *dm = [UIAction actionWithTitle:@"Import DM" image:[UIImage systemImageNamed:@"arrow.down.doc.fill"] identifier:nil handler:^(UIAction *__unused a) { [weakSelf importDM]; }];
     UIAction *p3105 = [UIAction actionWithTitle:@"Import 3105" image:[UIImage systemImageNamed:@"square.and.arrow.down.on.square"] identifier:nil handler:^(UIAction *__unused a) { [weakSelf import3105]; }];
@@ -719,7 +714,7 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
 
 - (UIView *)patchesHeaderView
 {
-    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, CGRectGetWidth(self.tableView.bounds), 426)];
+    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, CGRectGetWidth(self.tableView.bounds), 430)];
     UIStackView *content = [[UIStackView alloc] initWithFrame:CGRectZero];
     content.translatesAutoresizingMaskIntoConstraints = NO;
     content.axis = UILayoutConstraintAxisVertical;
@@ -730,33 +725,34 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     gifBanner.translatesAutoresizingMaskIntoConstraints = NO;
     gifBanner.contentMode = UIViewContentModeScaleAspectFill;
     gifBanner.backgroundColor = [UIColor colorWithRed:0.05 green:0.15 blue:0.19 alpha:1.0];
-    gifBanner.layer.cornerRadius = 14;
-    gifBanner.layer.cornerCurve = kCACornerCurveContinuous;
-    gifBanner.layer.borderWidth = 1;
-    gifBanner.layer.borderColor = [UIColor colorWithRed:0.08 green:0.78 blue:0.88 alpha:0.65].CGColor;
-    gifBanner.clipsToBounds = YES;
     UIView *bannerFrame = [UIView new];
     bannerFrame.translatesAutoresizingMaskIntoConstraints = NO;
     bannerFrame.clipsToBounds = YES;
     [bannerFrame addSubview:gifBanner];
-    _gifBannerView = gifBanner;
+    [header addSubview:bannerFrame];
     [NSLayoutConstraint activateConstraints:@[
-        [bannerFrame.heightAnchor constraintEqualToConstant:180],
+        [bannerFrame.heightAnchor constraintEqualToConstant:140],
+        [bannerFrame.topAnchor constraintEqualToAnchor:header.topAnchor constant:8],
         [bannerFrame.leadingAnchor constraintEqualToAnchor:header.leadingAnchor],
         [bannerFrame.trailingAnchor constraintEqualToAnchor:header.trailingAnchor],
-        [bannerFrame.topAnchor constraintEqualToAnchor:header.topAnchor constant:-36],
         [gifBanner.leadingAnchor constraintEqualToAnchor:bannerFrame.leadingAnchor],
         [gifBanner.trailingAnchor constraintEqualToAnchor:bannerFrame.trailingAnchor],
         [gifBanner.topAnchor constraintEqualToAnchor:bannerFrame.topAnchor],
         [gifBanner.bottomAnchor constraintEqualToAnchor:bannerFrame.bottomAnchor],
     ]];
-    [header addSubview:bannerFrame];
-    [NSLayoutConstraint activateConstraints:@[
-        [content.topAnchor constraintEqualToAnchor:bannerFrame.bottomAnchor constant:14],
-        [content.leadingAnchor constraintEqualToAnchor:header.leadingAnchor],
-        [content.trailingAnchor constraintEqualToAnchor:header.trailingAnchor],
-        [content.bottomAnchor constraintEqualToAnchor:header.bottomAnchor],
-    ]];
+    if (!UIAccessibilityIsReduceMotionEnabled()) {
+        NSURL *gifURL = [NSBundle.mainBundle URLForResource:@"PatchesBanner" withExtension:@"gif"];
+        if (gifURL) {
+            __weak UIImageView *weakBanner = gifBanner;
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+                UIImage *animation = wq_patch_animated_gif(gifURL);
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    if (animation) weakBanner.image = animation;
+                });
+            });
+        }
+    }
+
     UILabel *brand = [UILabel new];
     brand.text = WQLocalized(@"TREM BALA");
     brand.textColor = UIColor.whiteColor;
@@ -910,12 +906,27 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
 
     content.layoutMargins = UIEdgeInsetsMake(0, 14, 8, 14);
     content.layoutMarginsRelativeArrangement = YES;
+    [NSLayoutConstraint activateConstraints:@[
+        [content.topAnchor constraintEqualToAnchor:bannerFrame.bottomAnchor constant:12],
+        [content.leadingAnchor constraintEqualToAnchor:header.leadingAnchor],
+        [content.trailingAnchor constraintEqualToAnchor:header.trailingAnchor],
+        [content.bottomAnchor constraintEqualToAnchor:header.bottomAnchor],
+    ]];
     return header;
 }
 
 - (void)viewDidLayoutSubviews
 {
     [super viewDidLayoutSubviews];
+    CGFloat statusBarHeight = MAX(0.0, self.view.safeAreaInsets.top - CGRectGetHeight(self.navigationController.navigationBar.bounds));
+    CGFloat bannerTopInset = statusBarHeight + 8.0;
+    if (fabs(self.tableView.contentInset.top - bannerTopInset) > 0.5) {
+        UIEdgeInsets insets = self.tableView.contentInset;
+        insets.top = bannerTopInset;
+        self.tableView.contentInset = insets;
+        if (self.tableView.contentOffset.y > -bannerTopInset)
+            self.tableView.contentOffset = CGPointMake(self.tableView.contentOffset.x, -bannerTopInset);
+    }
     UIView *header = self.tableView.tableHeaderView;
     CGFloat width = CGRectGetWidth(self.tableView.bounds);
     if (!header || width <= 0 || fabs(CGRectGetWidth(header.frame) - width) < 0.5) return;
@@ -939,23 +950,6 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
 - (void)viewDidAppear:(BOOL)animated
 {
     [super viewDidAppear:animated];
-    if (!_gifAnimationStarted && !UIAccessibilityIsReduceMotionEnabled()) {
-        _gifAnimationStarted = YES;
-        __weak typeof(self) weakSelf = self;
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.75 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            WQPatchViewController *strongSelf = weakSelf;
-            if (!strongSelf) return;
-            UIImageView *banner = strongSelf->_gifBannerView;
-            NSURL *gifURL = [NSBundle.mainBundle URLForResource:@"PatchesBanner" withExtension:@"gif"];
-            if (!banner.window || !gifURL) return;
-            dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-                UIImage *animation = wq_patch_animated_gif(gifURL);
-                dispatch_async(dispatch_get_main_queue(), ^{
-                    if (animation && banner.window) banner.image = animation;
-                });
-            });
-        });
-    }
     if (_serverSyncTimer) return;
     __weak typeof(self) weakSelf = self;
     _serverSyncTimer = [NSTimer scheduledTimerWithTimeInterval:60 repeats:YES block:^(NSTimer *__unused timer) {
