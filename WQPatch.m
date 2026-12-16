@@ -786,14 +786,29 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     brandText.alignment = UIStackViewAlignmentFill;
     brandText.spacing = 3;
 
-    UIView *brandRow = [UIView new];
-    brandText.translatesAutoresizingMaskIntoConstraints = NO;
-    [brandRow addSubview:brandText];
+    UIImageView *brandIcon = [[UIImageView alloc] initWithImage:[UIImage imageNamed:@"AppIcon1024"]];
+    brandIcon.translatesAutoresizingMaskIntoConstraints = NO;
+    brandIcon.contentMode = UIViewContentModeScaleAspectFill;
+    brandIcon.layer.cornerRadius = 25;
+    brandIcon.layer.borderWidth = 2;
+    brandIcon.layer.borderColor = [UIColor colorWithRed:0.08 green:0.78 blue:0.88 alpha:0.90].CGColor;
+    brandIcon.clipsToBounds = YES;
     [NSLayoutConstraint activateConstraints:@[
-        [brandText.leadingAnchor constraintEqualToAnchor:brandRow.leadingAnchor constant:2],
-        [brandText.trailingAnchor constraintEqualToAnchor:brandRow.trailingAnchor constant:-2],
-        [brandText.topAnchor constraintEqualToAnchor:brandRow.topAnchor constant:4],
-        [brandText.bottomAnchor constraintEqualToAnchor:brandRow.bottomAnchor constant:-4],
+        [brandIcon.widthAnchor constraintEqualToConstant:50], [brandIcon.heightAnchor constraintEqualToConstant:50],
+    ]];
+    UIStackView *brandContent = [[UIStackView alloc] initWithArrangedSubviews:@[brandIcon, brandText]];
+    brandContent.translatesAutoresizingMaskIntoConstraints = NO;
+    brandContent.axis = UILayoutConstraintAxisHorizontal;
+    brandContent.alignment = UIStackViewAlignmentCenter;
+    brandContent.spacing = 11;
+
+    UIView *brandRow = [UIView new];
+    [brandRow addSubview:brandContent];
+    [NSLayoutConstraint activateConstraints:@[
+        [brandContent.leadingAnchor constraintEqualToAnchor:brandRow.leadingAnchor constant:2],
+        [brandContent.trailingAnchor constraintEqualToAnchor:brandRow.trailingAnchor constant:-2],
+        [brandContent.topAnchor constraintEqualToAnchor:brandRow.topAnchor constant:4],
+        [brandContent.bottomAnchor constraintEqualToAnchor:brandRow.bottomAnchor constant:-4],
     ]];
     [content addArrangedSubview:brandRow];
 
