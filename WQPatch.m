@@ -21,21 +21,27 @@ static UIImage *wq_patch_animated_gif(NSURL *url)
 {
     CGImageSourceRef source = CGImageSourceCreateWithURL((__bridge CFURLRef)url, NULL);
     if (!source) return nil;
-    size_t count = CGImageSourceGetCount(source);
-    NSMutableArray<UIImage *> *frames = [NSMutableArray arrayWithCapacity:count];
-    NSTimeInterval duration = 0;
-    for (size_t index = 0; index < count; index++) {
-        NSDictionary *properties = CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(source, index, NULL));
-        NSDictionary *gif = properties[(NSString *)kCGImagePropertyGIFDictionary];
-        NSNumber *delay = gif[(NSString *)kCGImagePropertyGIFUnclampedDelayTime] ?: gif[(NSString *)kCGImagePropertyGIFDelayTime];
-        duration += MAX(0.02, delay.doubleValue);
-        CGImageRef frame = CGImageSourceCreateImageAtIndex(source, index, NULL);
-        if (!frame) continue;
-        [frames addObject:[UIImage imageWithCGImage:frame scale:UIScreen.mainScreen.scale orientation:UIImageOrientationUp]];
-        CGImageRelease(frame);
+    @try {
+        size_t count = CGImageSourceGetCount(source);
+        NSMutableArray<UIImage *> *frames = [NSMutableArray arrayWithCapacity:count];
+        NSTimeInterval duration = 0;
+        for (size_t index = 0; index < count; index++) {
+            NSDictionary *properties = CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(source, index, NULL));
+            NSDictionary *gif = properties[(NSString *)kCGImagePropertyGIFDictionary];
+            NSNumber *delay = gif[(NSString *)kCGImagePropertyGIFUnclampedDelayTime] ?: gif[(NSString *)kCGImagePropertyGIFDelayTime];
+            duration += MAX(0.02, delay.doubleValue);
+            CGImageRef frame = CGImageSourceCreateImageAtIndex(source, index, NULL);
+            if (!frame) continue;
+            [frames addObject:[UIImage imageWithCGImage:frame scale:UIScreen.mainScreen.scale orientation:UIImageOrientationUp]];
+            CGImageRelease(frame);
+        }
+        return frames.count > 1 ? [UIImage animatedImageWithImages:frames duration:duration] : nil;
+    } @catch (NSException *exception) {
+        wq_log(@"patch banner GIF animation failed; keeping static logo: %@", exception.reason ?: @"unknown error");
+        return nil;
+    } @finally {
+        CFRelease(source);
     }
-    CFRelease(source);
-    return frames.count > 1 ? [UIImage animatedImageWithImages:frames duration:duration] : nil;
 }
 
 static NSString *wq_patch_root(void)
