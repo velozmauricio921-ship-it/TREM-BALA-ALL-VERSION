@@ -717,7 +717,7 @@ static void wq_auth_validate(NSString *license, WQAuthCompletion completion)
     stack.alignment = UIStackViewAlignmentFill;
     stack.spacing = 12;
 
-    UIImageView *icon = [[UIImageView alloc] initWithImage:([UIImage imageNamed:@"AppIcon1024"] ?: [UIImage systemImageNamed:@"key.horizontal.fill"])];
+    UIImageView *icon = [[UIImageView alloc] initWithImage:[UIImage imageNamed:@"AppIcon1024"]];
     icon.translatesAutoresizingMaskIntoConstraints = NO;
     icon.contentMode = UIViewContentModeScaleAspectFit;
     icon.layer.cornerRadius = 18;

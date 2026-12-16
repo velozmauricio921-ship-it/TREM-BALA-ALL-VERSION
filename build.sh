@@ -193,6 +193,7 @@ xcrun actool "$ICON_CATALOG" --compile "$APP" --platform iphoneos \
     --app-icon AppIcon --output-partial-info-plist "$OUT/icon-info.plist" \
     --errors --warnings --output-format human-readable-text >/dev/null || fail "actool could not compile the app icon"
 [[ -f "$APP/Assets.car" ]] || fail "actool wrote no Assets.car"
+cp "$ROOT/icons/AppIcon1024.png" "$APP/AppIcon1024.png"
 for key in CFBundleIcons 'CFBundleIcons~ipad'; do
     /usr/libexec/PlistBuddy -c "Delete :$key" "$APP/Info.plist" >/dev/null 2>&1 || true
 done
@@ -233,6 +234,7 @@ validate_app() {
     local app_path=$1
     [[ -x "$app_path/WQFiles" ]] || fail "missing executable in $app_path"
     [[ -f "$app_path/Info.plist" ]] || fail "missing Info.plist in $app_path"
+    cmp -s "$ROOT/icons/AppIcon1024.png" "$app_path/AppIcon1024.png" || fail "missing TREM BALA logo resource in $app_path"
     [[ -f "$app_path/Metadata.appintents/extract.actionsdata" ]] || fail "missing Shortcuts metadata in $app_path"
     if [[ -d "$ROOT/Resources/Preloaded" ]]; then
         [[ -d "$app_path/Preloaded" ]] || fail "missing preloaded patches in $app_path"

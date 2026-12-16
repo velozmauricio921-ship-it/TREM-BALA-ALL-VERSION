@@ -963,12 +963,12 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     card.layer.borderColor = [UIColor colorWithRed:0.11 green:0.54 blue:0.64 alpha:0.64].CGColor;
     card.clipsToBounds = YES;
 
-    UIImageView *brandMark = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"key.horizontal.fill"]];
-    brandMark.translatesAutoresizingMaskIntoConstraints = NO;
-    brandMark.contentMode = UIViewContentModeScaleAspectFit;
-    brandMark.tintColor = [UIColor colorWithRed:0.10 green:0.79 blue:0.92 alpha:1.0];
+    UIImageView *bolt = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"bolt.fill"]];
+    bolt.translatesAutoresizingMaskIntoConstraints = NO;
+    bolt.contentMode = UIViewContentModeScaleAspectFit;
+    bolt.tintColor = [UIColor colorWithRed:0.10 green:0.79 blue:0.92 alpha:1.0];
     [NSLayoutConstraint activateConstraints:@[
-        [brandMark.widthAnchor constraintEqualToConstant:22], [brandMark.heightAnchor constraintEqualToConstant:18],
+        [bolt.widthAnchor constraintEqualToConstant:17], [bolt.heightAnchor constraintEqualToConstant:20],
     ]];
 
     UILabel *state = [UILabel new];
@@ -982,7 +982,7 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     state.textAlignment = NSTextAlignmentRight;
 
     UIView *spacer = [UIView new];
-    NSMutableArray<UIView *> *topItems = [NSMutableArray arrayWithObjects:brandMark, spacer, state, nil];
+    NSMutableArray<UIView *> *topItems = [NSMutableArray arrayWithObjects:bolt, spacer, state, nil];
     if (!hasError) {
         UISwitch *toggle = [UISwitch new];
         toggle.transform = CGAffineTransformMakeScale(0.78, 0.78);

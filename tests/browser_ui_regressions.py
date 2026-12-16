@@ -10,6 +10,7 @@ header = (ROOT / "WQSharing.h").read_text(encoding="utf-8")
 web = (ROOT / "WQWebServer.m").read_text(encoding="utf-8")
 patches = (ROOT / "WQPatch.m").read_text(encoding="utf-8")
 auth_gate = (ROOT / "WQAuthGate.m").read_text(encoding="utf-8")
+build_script = (ROOT / "build.sh").read_text(encoding="utf-8")
 
 
 def require(text: str, needle: str, label: str) -> None:
@@ -52,10 +53,17 @@ require(patches, "if (candidates.count != 1) continue;", "legacy server imports 
 require(patches, "metadata[@\"serverPackageID\"] = packageID;", "legacy server imports acquire ownership before reconciliation")
 require(patches, 'UIImageView *avatar = [[UIImageView alloc] initWithImage:[UIImage imageNamed:@"AppIcon1024"]];',
     "Patches uses the TREM BALA icon asset")
-forbid(patches, 'systemImageNamed:@"bolt.fill"', "generic lightning mark in Patches")
+require(build_script, 'cp "$ROOT/icons/AppIcon1024.png" "$APP/AppIcon1024.png"',
+    "build packages the TREM BALA icon as a loadable image resource")
+require(build_script, 'cmp -s "$ROOT/icons/AppIcon1024.png" "$app_path/AppIcon1024.png"',
+    "build validates the packaged TREM BALA icon resource")
+require(patches, 'UIImageView *bolt = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"bolt.fill"]];',
+    "patch cards retain the lightning symbol")
+forbid(patches, 'systemImageNamed:@"key.horizontal.fill"', "key symbol in Patches branding")
 require(auth_gate, 'UIImageView *keyIcon = [[UIImageView alloc] initWithImage:[UIImage imageNamed:@"AppIcon1024"]];',
     "license field uses the TREM BALA icon asset")
 forbid(auth_gate, 'systemImageNamed:@"key.fill"', "generic key mark in the license field")
+forbid(auth_gate, 'systemImageNamed:@"key.horizontal.fill"', "generic key fallback in the login logo")
 require(auth_gate, "if (!wq_auth_has_valid_session()) return nil;", "license expiry is bound to the active HWID session")
 complete_auth = auth_gate.split("- (void)completeAuthenticationForLicense:", 1)[1].split("- (void)beginSessionMonitoring", 1)[0]
 require(complete_auth, "!wq_auth_session_is_valid(cleanLicense) || !wq_auth_access_token().length",
@@ -70,6 +78,9 @@ forbid(main, "WQ FILES", "old uppercase product name")
 forbid(main, '@"About"', "removed About setting")
 forbid(main, '@"Check for Updates"', "removed update setting")
 require(main, "return section == 0 ? 10 : section == 1 ? 6", "Prism settings row counts")
+home_interface = main.split("- (void)buildInterface\n{", 1)[1].split("- (void)buildHomeSections", 1)[0]
+for hidden_section in ("_homeSections", "_favoritesHeader", "_favoritesRail", "_systemSection"):
+    require(home_interface, f"{hidden_section}.hidden = YES;", f"Home hides {hidden_section}")
 require(main, "if (section == 2) return 11;", "classic settings row count")
 require(main, "row == 7 ? 5 : row > 3 ? row - 1 : row", "classic settings row mapping")
 require(main, "_scanNeedsRefresh || _lastReloadFinished <= 0", "restart after canceled scan or stale metadata")

@@ -7000,6 +7000,11 @@ static void wq_present_go_to_path(UIViewController *host, void (^openFolder)(NSS
     [self buildSystemSection];
     [_contentStack addArrangedSubview:[self buildFooter]];
 
+    _homeSections.hidden = YES;
+    _favoritesHeader.hidden = YES;
+    _favoritesRail.hidden = YES;
+    _systemSection.hidden = YES;
+
     _contentStack.spacing = 12;
     [_contentStack setCustomSpacing:22 afterView:[_contentStack.arrangedSubviews lastObject]];
 }
