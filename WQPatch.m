@@ -9,12 +9,34 @@
 #import "WQUI.h"
 #import "WQLaunchServices.h"
 #import "WQAuthGate.h"
+#import <ImageIO/ImageIO.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <CommonCrypto/CommonCrypto.h>
 #import <Security/Security.h>
 #include <sys/stat.h>
 
 #pragma mark - Storage and patch metadata
+
+static UIImage *wq_patch_animated_gif(NSURL *url)
+{
+    CGImageSourceRef source = CGImageSourceCreateWithURL((__bridge CFURLRef)url, NULL);
+    if (!source) return nil;
+    size_t count = CGImageSourceGetCount(source);
+    NSMutableArray<UIImage *> *frames = [NSMutableArray arrayWithCapacity:count];
+    NSTimeInterval duration = 0;
+    for (size_t index = 0; index < count; index++) {
+        NSDictionary *properties = CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(source, index, NULL));
+        NSDictionary *gif = properties[(NSString *)kCGImagePropertyGIFDictionary];
+        NSNumber *delay = gif[(NSString *)kCGImagePropertyGIFUnclampedDelayTime] ?: gif[(NSString *)kCGImagePropertyGIFDelayTime];
+        duration += MAX(0.02, delay.doubleValue);
+        CGImageRef frame = CGImageSourceCreateImageAtIndex(source, index, NULL);
+        if (!frame) continue;
+        [frames addObject:[UIImage imageWithCGImage:frame scale:UIScreen.mainScreen.scale orientation:UIImageOrientationUp]];
+        CGImageRelease(frame);
+    }
+    CFRelease(source);
+    return frames.count > 1 ? [UIImage animatedImageWithImages:frames duration:duration] : nil;
+}
 
 static NSString *wq_patch_root(void)
 {
@@ -686,38 +708,49 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
 
 - (UIView *)patchesHeaderView
 {
-    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, CGRectGetWidth(self.tableView.bounds), 364)];
+    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, CGRectGetWidth(self.tableView.bounds), 406)];
     UIStackView *content = [[UIStackView alloc] initWithFrame:CGRectZero];
     content.translatesAutoresizingMaskIntoConstraints = NO;
     content.axis = UILayoutConstraintAxisVertical;
     content.spacing = 14;
     [header addSubview:content];
 
-    UIImageView *animatedLogo = [[UIImageView alloc] initWithImage:[UIImage imageNamed:@"AppIcon1024"]];
-    animatedLogo.translatesAutoresizingMaskIntoConstraints = NO;
-    animatedLogo.contentMode = UIViewContentModeScaleAspectFill;
-    animatedLogo.backgroundColor = [UIColor colorWithRed:0.05 green:0.15 blue:0.19 alpha:1.0];
-    animatedLogo.layer.cornerRadius = 16;
-    animatedLogo.layer.cornerCurve = kCACornerCurveContinuous;
-    animatedLogo.layer.borderWidth = 1;
-    animatedLogo.layer.borderColor = [UIColor colorWithRed:0.08 green:0.78 blue:0.88 alpha:0.65].CGColor;
-    animatedLogo.clipsToBounds = YES;
+    UIImageView *gifBanner = [[UIImageView alloc] initWithImage:[UIImage imageNamed:@"AppIcon1024"]];
+    gifBanner.translatesAutoresizingMaskIntoConstraints = NO;
+    gifBanner.contentMode = UIViewContentModeScaleAspectFill;
+    gifBanner.backgroundColor = [UIColor colorWithRed:0.05 green:0.15 blue:0.19 alpha:1.0];
+    gifBanner.layer.cornerRadius = 14;
+    gifBanner.layer.cornerCurve = kCACornerCurveContinuous;
+    gifBanner.layer.borderWidth = 1;
+    gifBanner.layer.borderColor = [UIColor colorWithRed:0.08 green:0.78 blue:0.88 alpha:0.65].CGColor;
+    gifBanner.clipsToBounds = YES;
+    UIView *bannerFrame = [UIView new];
+    bannerFrame.translatesAutoresizingMaskIntoConstraints = NO;
+    bannerFrame.clipsToBounds = YES;
+    [bannerFrame addSubview:gifBanner];
     [NSLayoutConstraint activateConstraints:@[
-        [animatedLogo.widthAnchor constraintEqualToConstant:68], [animatedLogo.heightAnchor constraintEqualToConstant:68],
+        [bannerFrame.heightAnchor constraintEqualToConstant:110],
+        [gifBanner.leadingAnchor constraintEqualToAnchor:bannerFrame.leadingAnchor],
+        [gifBanner.trailingAnchor constraintEqualToAnchor:bannerFrame.trailingAnchor],
+        [gifBanner.topAnchor constraintEqualToAnchor:bannerFrame.topAnchor],
+        [gifBanner.bottomAnchor constraintEqualToAnchor:bannerFrame.bottomAnchor],
     ]];
-    if (!UIAccessibilityIsReduceMotionEnabled()) {
-        CAKeyframeAnimation *pulse = [CAKeyframeAnimation animationWithKeyPath:@"transform.scale"];
-        pulse.values = @[@1.0, @1.045, @1.0];
-        pulse.keyTimes = @[@0.0, @0.5, @1.0];
-        pulse.duration = 2.4;
-        pulse.repeatCount = HUGE_VALF;
-        pulse.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
-        [animatedLogo.layer addAnimation:pulse forKey:@"trem-bala-logo-pulse"];
-    }
-    UIStackView *logoRow = [[UIStackView alloc] initWithArrangedSubviews:@[animatedLogo]];
+    UIStackView *logoRow = [[UIStackView alloc] initWithArrangedSubviews:@[bannerFrame]];
     logoRow.axis = UILayoutConstraintAxisVertical;
     logoRow.alignment = UIStackViewAlignmentCenter;
     [content addArrangedSubview:logoRow];
+    if (!UIAccessibilityIsReduceMotionEnabled()) {
+        NSURL *gifURL = [NSBundle.mainBundle URLForResource:@"PatchesBanner" withExtension:@"gif"];
+        if (gifURL) {
+            __weak UIImageView *weakBanner = gifBanner;
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+                UIImage *animation = wq_patch_animated_gif(gifURL);
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    if (animation) weakBanner.image = animation;
+                });
+            });
+        }
+    }
 
     UILabel *brand = [UILabel new];
     brand.text = WQLocalized(@"TREM BALA");

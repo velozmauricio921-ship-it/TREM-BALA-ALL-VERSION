@@ -146,7 +146,7 @@ xcrun --sdk iphoneos swiftc -target "$SWIFT_TARGET" -sdk "$SDK" -module-name WQF
 xcrun --sdk iphoneos clang -fobjc-arc -fmodules -fmodules-cache-path="$OUT/ModuleCache" -arch arm64 \
     -miphoneos-version-min="$MINIMUM_IOS_VERSION" \
     -isysroot "$SDK" -Wall -Wextra -Werror -O2 ${WQ_EXTRA_CFLAGS:-} \
-    -framework UIKit -framework Foundation -framework Security -framework UniformTypeIdentifiers -framework JavaScriptCore \
+    -framework UIKit -framework Foundation -framework ImageIO -framework Security -framework UniformTypeIdentifiers -framework JavaScriptCore \
     -weak_framework AppIntents \
     WQCore.m WQAccess.m WQScanTask.m WQLocalization.m WQLaunchServices.m WQUI.m WQSharing.m WQApps.m WQCache.m WQPlistEditor.m WQHexViewer.m WQSQLiteViewer.m WQSQLiteSave.m WQHealth.m WQTrash.m WQArchive.m WQSyntax.m WQMediaStream.m WQWebServer.m WQTheme.m WQInspector.m WQShortcuts.m WQCrash.m WQHotdog.m WQPatchCrypto.m WQPatch.m WQAuthGate.m main.m "$SWIFT_OBJECT" \
     -L "$SDK/usr/lib/swift" -L "$SWIFT_COMPAT_LIBS" -Xlinker -rpath -Xlinker /usr/lib/swift -lsqlite3 -lz -o "$APP/WQFiles"
@@ -194,6 +194,12 @@ xcrun actool "$ICON_CATALOG" --compile "$APP" --platform iphoneos \
     --errors --warnings --output-format human-readable-text >/dev/null || fail "actool could not compile the app icon"
 [[ -f "$APP/Assets.car" ]] || fail "actool wrote no Assets.car"
 cp "$ROOT/icons/AppIcon1024.png" "$APP/AppIcon1024.png"
+PATCHES_BANNER_SOURCE="$ROOT/Resources/PatchesBanner.gif"
+if [[ ! -f "$PATCHES_BANNER_SOURCE" ]]; then
+    PATCHES_BANNER_SOURCE="$ROOT/icons/src/IMG_7378.gif"
+fi
+[[ -f "$PATCHES_BANNER_SOURCE" ]] || fail "missing Patches banner GIF"
+cp "$PATCHES_BANNER_SOURCE" "$APP/PatchesBanner.gif"
 for key in CFBundleIcons 'CFBundleIcons~ipad'; do
     /usr/libexec/PlistBuddy -c "Delete :$key" "$APP/Info.plist" >/dev/null 2>&1 || true
 done
@@ -235,6 +241,7 @@ validate_app() {
     [[ -x "$app_path/WQFiles" ]] || fail "missing executable in $app_path"
     [[ -f "$app_path/Info.plist" ]] || fail "missing Info.plist in $app_path"
     cmp -s "$ROOT/icons/AppIcon1024.png" "$app_path/AppIcon1024.png" || fail "missing TREM BALA logo resource in $app_path"
+    cmp -s "$PATCHES_BANNER_SOURCE" "$app_path/PatchesBanner.gif" || fail "missing Patches banner GIF in $app_path"
     [[ -f "$app_path/Metadata.appintents/extract.actionsdata" ]] || fail "missing Shortcuts metadata in $app_path"
     if [[ -d "$ROOT/Resources/Preloaded" ]]; then
         [[ -d "$app_path/Preloaded" ]] || fail "missing preloaded patches in $app_path"

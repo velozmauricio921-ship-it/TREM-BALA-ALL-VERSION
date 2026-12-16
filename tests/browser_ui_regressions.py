@@ -64,17 +64,27 @@ for operation, body in (("apply", patch_apply), ("restore", patch_restore)):
     require(body, "&transactionBackup, &error)", f"patch {operation} receives its transaction backup unit")
     require(body, "wq_patch_discard_write_backup(transactionBackup, patch[@\"name\"]);",
         f"patch {operation} deletes the redundant backup after success")
-require(patches, 'UIImageView *animatedLogo = [[UIImageView alloc] initWithImage:[UIImage imageNamed:@"AppIcon1024"]];',
-    "Patches header uses an animated TREM BALA logo")
+require(patches, '#import <ImageIO/ImageIO.h>', "Patches can decode the supplied GIF")
+require(patches, "CGImageSourceCreateWithURL", "Patches decodes the animated banner")
+require(patches, 'URLForResource:@"PatchesBanner" withExtension:@"gif"', "Patches header loads the provided GIF")
+require(patches, "UIImage animatedImageWithImages:frames duration:duration", "Patches renders the GIF animation")
 require(patches, 'self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;',
     "large Patches title is removed")
 require(patches, 'addButton.menu = _addMenu;', "the plus menu moves into the TREM BALA header")
-require(patches, '[animatedLogo.layer addAnimation:pulse forKey:@"trem-bala-logo-pulse"];',
-    "top TREM BALA logo animates")
+require(patches, "if (!UIAccessibilityIsReduceMotionEnabled())", "GIF animation respects Reduce Motion")
 require(build_script, 'cp "$ROOT/icons/AppIcon1024.png" "$APP/AppIcon1024.png"',
     "build packages the TREM BALA icon as a loadable image resource")
+require(build_script, 'PATCHES_BANNER_SOURCE="$ROOT/Resources/PatchesBanner.gif"',
+    "build prefers the optimized Patches GIF")
+require(build_script, 'PATCHES_BANNER_SOURCE="$ROOT/icons/src/IMG_7378.gif"',
+    "build falls back to the source GIF in icons/src")
+require(build_script, 'cp "$PATCHES_BANNER_SOURCE" "$APP/PatchesBanner.gif"',
+    "build packages the Patches GIF")
+require(build_script, "-framework ImageIO", "build links the GIF decoder framework")
 require(build_script, 'cmp -s "$ROOT/icons/AppIcon1024.png" "$app_path/AppIcon1024.png"',
     "build validates the packaged TREM BALA icon resource")
+require(build_script, 'cmp -s "$PATCHES_BANNER_SOURCE" "$app_path/PatchesBanner.gif"',
+    "build validates the packaged Patches GIF")
 require(patches, 'UIImageView *bolt = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"bolt.fill"]];',
     "patch cards retain the lightning symbol")
 forbid(patches, 'systemImageNamed:@"key.horizontal.fill"', "key symbol in Patches branding")

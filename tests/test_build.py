@@ -13,6 +13,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build.sh"
+PATCHES_BANNER = ROOT / "Resources" / "PatchesBanner.gif"
+if not PATCHES_BANNER.is_file():
+    PATCHES_BANNER = ROOT / "icons" / "src" / "IMG_7378.gif"
 
 
 FAKE_XCRUN = r'''#!/bin/sh
@@ -191,6 +194,8 @@ class StagedBuildTests(unittest.TestCase):
             (project / "icons").mkdir()
             for name in ("AppIcon1024.png", "AppIcon1024-dark.png", "AppIcon1024-tinted.png"):
                 (project / "icons" / name).write_bytes(b"fixture icon")
+            (project / "icons" / "src").mkdir()
+            shutil.copy2(ROOT / "icons" / "src" / "IMG_7378.gif", project / "icons" / "src" / "IMG_7378.gif")
             environment = self._fake_environment(root)
             environment.pop("WQFILES_FINAL_IPA", None)
             result = subprocess.run(
@@ -209,6 +214,8 @@ class StagedBuildTests(unittest.TestCase):
         (project / "icons").mkdir()
         for name in ("AppIcon1024.png", "AppIcon1024-dark.png", "AppIcon1024-tinted.png"):
             (project / "icons" / name).write_bytes(b"fixture icon")
+        (project / "icons" / "src").mkdir()
+        shutil.copy2(ROOT / "icons" / "src" / "IMG_7378.gif", project / "icons" / "src" / "IMG_7378.gif")
         (project / "tests").mkdir()
         if runner is not None:
             path = project / "tests" / "run_all_tests.sh"
@@ -313,6 +320,8 @@ class StagedBuildTests(unittest.TestCase):
                 self.assertIn("Payload/WQFiles.app/Assets.car", archive.namelist())
                 self.assertEqual(archive.read("Payload/WQFiles.app/AppIcon1024.png"),
                                  (ROOT / "icons" / "AppIcon1024.png").read_bytes())
+                self.assertEqual(archive.read("Payload/WQFiles.app/PatchesBanner.gif"),
+                                 PATCHES_BANNER.read_bytes())
                 # Every version's notes ship in the app (Settings → Release Notes).
                 notes = sorted(path.name for path in ROOT.glob("RELEASE_NOTES_*.md"))
                 self.assertTrue(notes)
