@@ -687,6 +687,8 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     BOOL _serverSyncInFlight;
     NSTimer *_serverSyncTimer;
     UIMenu *_addMenu;
+    UIImageView *_gifBannerView;
+    BOOL _gifAnimationStarted;
 }
 
 - (void)viewDidLoad
@@ -737,6 +739,7 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     bannerFrame.translatesAutoresizingMaskIntoConstraints = NO;
     bannerFrame.clipsToBounds = YES;
     [bannerFrame addSubview:gifBanner];
+    _gifBannerView = gifBanner;
     [NSLayoutConstraint activateConstraints:@[
         [bannerFrame.heightAnchor constraintEqualToConstant:180],
         [bannerFrame.leadingAnchor constraintEqualToAnchor:header.leadingAnchor],
@@ -754,19 +757,6 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
         [content.trailingAnchor constraintEqualToAnchor:header.trailingAnchor],
         [content.bottomAnchor constraintEqualToAnchor:header.bottomAnchor],
     ]];
-    if (!UIAccessibilityIsReduceMotionEnabled()) {
-        NSURL *gifURL = [NSBundle.mainBundle URLForResource:@"PatchesBanner" withExtension:@"gif"];
-        if (gifURL) {
-            __weak UIImageView *weakBanner = gifBanner;
-            dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-                UIImage *animation = wq_patch_animated_gif(gifURL);
-                dispatch_async(dispatch_get_main_queue(), ^{
-                    if (animation) weakBanner.image = animation;
-                });
-            });
-        }
-    }
-
     UILabel *brand = [UILabel new];
     brand.text = WQLocalized(@"TREM BALA");
     brand.textColor = UIColor.whiteColor;
@@ -949,6 +939,23 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
 - (void)viewDidAppear:(BOOL)animated
 {
     [super viewDidAppear:animated];
+    if (!_gifAnimationStarted && !UIAccessibilityIsReduceMotionEnabled()) {
+        _gifAnimationStarted = YES;
+        __weak typeof(self) weakSelf = self;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.75 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            WQPatchViewController *strongSelf = weakSelf;
+            if (!strongSelf) return;
+            UIImageView *banner = strongSelf->_gifBannerView;
+            NSURL *gifURL = [NSBundle.mainBundle URLForResource:@"PatchesBanner" withExtension:@"gif"];
+            if (!banner.window || !gifURL) return;
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+                UIImage *animation = wq_patch_animated_gif(gifURL);
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    if (animation && banner.window) banner.image = animation;
+                });
+            });
+        });
+    }
     if (_serverSyncTimer) return;
     __weak typeof(self) weakSelf = self;
     _serverSyncTimer = [NSTimer scheduledTimerWithTimeInterval:60 repeats:YES block:^(NSTimer *__unused timer) {
