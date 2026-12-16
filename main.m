@@ -9217,6 +9217,15 @@ static UIViewController *wq_make_root_view_controller(void)
     return [[WQNavigationController alloc] initWithRootViewController:[WQRootViewController new]];
 }
 
+static void wq_open_patches_after_login(UIViewController *root)
+{
+    UIViewController *container = root;
+    if ([container isKindOfClass:UITabBarController.class])
+        container = ((UITabBarController *)container).selectedViewController;
+    if ([container isKindOfClass:UINavigationController.class])
+        [(UINavigationController *)container pushViewController:[WQPatchViewController new] animated:NO];
+}
+
 static UIViewController *wq_top_view_controller(void);
 
 @interface WQSceneDelegate : UIResponder <UIWindowSceneDelegate>
@@ -9231,10 +9240,11 @@ static void wq_baij_store_auth_setup(WQSceneDelegate *delegate, UIWindow *window
     delegate.authGate = gate;
     __weak typeof(delegate) weakDelegate = delegate;
     __weak WQAuthGateViewController *weakGate = gate;
-    gate.onAuthenticated = ^(__unused NSURL *pendingURL) {
+    gate.onAuthenticated = ^(NSURL *pendingURL) {
         WQSceneDelegate *strongDelegate = weakDelegate;
         if (!strongDelegate.window) return;
         strongDelegate.window.rootViewController = wq_make_root_view_controller();
+        if (!pendingURL) wq_open_patches_after_login(strongDelegate.window.rootViewController);
         [strongDelegate applyThemeTint];
         wq_install_preloaded_patches();
     };
