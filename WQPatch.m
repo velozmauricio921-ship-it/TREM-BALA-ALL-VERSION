@@ -658,18 +658,19 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     WQPatchPickerMode _pickerMode;
     BOOL _serverSyncInFlight;
     NSTimer *_serverSyncTimer;
+    UIMenu *_addMenu;
 }
 
 - (void)viewDidLoad
 {
     [super viewDidLoad];
-    self.title = WQLocalizedNullable(@"Patches");
+    self.title = nil;
+    self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
     self.tableView.backgroundColor = [UIColor colorWithRed:0.018 green:0.035 blue:0.055 alpha:1.0];
     self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
     self.tableView.rowHeight = 158;
     self.tableView.estimatedRowHeight = 158;
     self.tableView.contentInset = UIEdgeInsetsMake(0, 0, 20, 0);
-    self.tableView.tableHeaderView = [self patchesHeaderView];
     __weak typeof(self) weakSelf = self;
     UIAction *dm = [UIAction actionWithTitle:@"Import DM" image:[UIImage systemImageNamed:@"arrow.down.doc.fill"] identifier:nil handler:^(UIAction *__unused a) { [weakSelf importDM]; }];
     UIAction *p3105 = [UIAction actionWithTitle:@"Import 3105" image:[UIImage systemImageNamed:@"square.and.arrow.down.on.square"] identifier:nil handler:^(UIAction *__unused a) { [weakSelf import3105]; }];
@@ -679,29 +680,44 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
         nav.modalPresentationStyle = UIModalPresentationFormSheet;
         [weakSelf presentViewController:nav animated:YES completion:nil];
     }];
-    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"plus"] menu:[UIMenu menuWithChildren:@[dm, p3105, create]]];
+    _addMenu = [UIMenu menuWithChildren:@[dm, p3105, create]];
+    self.tableView.tableHeaderView = [self patchesHeaderView];
 }
 
 - (UIView *)patchesHeaderView
 {
-    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, CGRectGetWidth(self.tableView.bounds), 286)];
+    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, CGRectGetWidth(self.tableView.bounds), 364)];
     UIStackView *content = [[UIStackView alloc] initWithFrame:CGRectZero];
     content.translatesAutoresizingMaskIntoConstraints = NO;
     content.axis = UILayoutConstraintAxisVertical;
     content.spacing = 14;
     [header addSubview:content];
 
-    UIImageView *avatar = [[UIImageView alloc] initWithImage:[UIImage imageNamed:@"AppIcon1024"]];
-    avatar.translatesAutoresizingMaskIntoConstraints = NO;
-    avatar.contentMode = UIViewContentModeScaleAspectFill;
-    avatar.backgroundColor = [UIColor colorWithRed:0.05 green:0.15 blue:0.19 alpha:1.0];
-    avatar.layer.cornerRadius = 25;
-    avatar.layer.borderWidth = 2;
-    avatar.layer.borderColor = [UIColor colorWithRed:0.08 green:0.78 blue:0.88 alpha:0.90].CGColor;
-    avatar.clipsToBounds = YES;
+    UIImageView *animatedLogo = [[UIImageView alloc] initWithImage:[UIImage imageNamed:@"AppIcon1024"]];
+    animatedLogo.translatesAutoresizingMaskIntoConstraints = NO;
+    animatedLogo.contentMode = UIViewContentModeScaleAspectFill;
+    animatedLogo.backgroundColor = [UIColor colorWithRed:0.05 green:0.15 blue:0.19 alpha:1.0];
+    animatedLogo.layer.cornerRadius = 16;
+    animatedLogo.layer.cornerCurve = kCACornerCurveContinuous;
+    animatedLogo.layer.borderWidth = 1;
+    animatedLogo.layer.borderColor = [UIColor colorWithRed:0.08 green:0.78 blue:0.88 alpha:0.65].CGColor;
+    animatedLogo.clipsToBounds = YES;
     [NSLayoutConstraint activateConstraints:@[
-        [avatar.widthAnchor constraintEqualToConstant:50], [avatar.heightAnchor constraintEqualToConstant:50],
+        [animatedLogo.widthAnchor constraintEqualToConstant:68], [animatedLogo.heightAnchor constraintEqualToConstant:68],
     ]];
+    if (!UIAccessibility.isReduceMotionEnabled) {
+        CAKeyframeAnimation *pulse = [CAKeyframeAnimation animationWithKeyPath:@"transform.scale"];
+        pulse.values = @[@1.0, @1.045, @1.0];
+        pulse.keyTimes = @[@0.0, @0.5, @1.0];
+        pulse.duration = 2.4;
+        pulse.repeatCount = HUGE_VALF;
+        pulse.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+        [animatedLogo.layer addAnimation:pulse forKey:@"trem-bala-logo-pulse"];
+    }
+    UIStackView *logoRow = [[UIStackView alloc] initWithArrangedSubviews:@[animatedLogo]];
+    logoRow.axis = UILayoutConstraintAxisVertical;
+    logoRow.alignment = UIStackViewAlignmentCenter;
+    [content addArrangedSubview:logoRow];
 
     UILabel *brand = [UILabel new];
     brand.text = WQLocalized(@"TREM BALA");
@@ -715,17 +731,37 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     subtitle.font = [UIFont systemFontOfSize:9 weight:UIFontWeightBold];
     subtitle.adjustsFontForContentSizeCategory = YES;
     subtitle.numberOfLines = 1;
-    UIStackView *brandText = [[UIStackView alloc] initWithArrangedSubviews:@[brand, subtitle]];
+    UIButtonConfiguration *addConfiguration = [UIButtonConfiguration plainButtonConfiguration];
+    addConfiguration.image = [UIImage systemImageNamed:@"plus"];
+    addConfiguration.buttonSize = UIButtonConfigurationSizeMedium;
+    addConfiguration.contentInsets = NSDirectionalEdgeInsetsZero;
+    addConfiguration.baseForegroundColor = [UIColor colorWithRed:0.10 green:0.79 blue:0.92 alpha:1.0];
+    UIButton *addButton = [UIButton buttonWithConfiguration:addConfiguration primaryAction:nil];
+    addButton.menu = _addMenu;
+    addButton.showsMenuAsPrimaryAction = YES;
+    addButton.accessibilityLabel = WQLocalizedNullable(@"Add Patch");
+    [NSLayoutConstraint activateConstraints:@[
+        [addButton.widthAnchor constraintEqualToConstant:44], [addButton.heightAnchor constraintEqualToConstant:44],
+    ]];
+    UIView *titleSpacer = [UIView new];
+    UIStackView *brandTitleRow = [[UIStackView alloc] initWithArrangedSubviews:@[brand, titleSpacer, addButton]];
+    brandTitleRow.axis = UILayoutConstraintAxisHorizontal;
+    brandTitleRow.alignment = UIStackViewAlignmentCenter;
+    brandTitleRow.spacing = 8;
+    UIStackView *brandText = [[UIStackView alloc] initWithArrangedSubviews:@[brandTitleRow, subtitle]];
     brandText.axis = UILayoutConstraintAxisVertical;
-    brandText.alignment = UIStackViewAlignmentLeading;
+    brandText.alignment = UIStackViewAlignmentFill;
     brandText.spacing = 3;
 
-    UIStackView *brandRow = [[UIStackView alloc] initWithArrangedSubviews:@[avatar, brandText]];
-    brandRow.axis = UILayoutConstraintAxisHorizontal;
-    brandRow.alignment = UIStackViewAlignmentCenter;
-    brandRow.spacing = 11;
-    brandRow.layoutMargins = UIEdgeInsetsMake(4, 2, 4, 2);
-    brandRow.layoutMarginsRelativeArrangement = YES;
+    UIView *brandRow = [UIView new];
+    brandText.translatesAutoresizingMaskIntoConstraints = NO;
+    [brandRow addSubview:brandText];
+    [NSLayoutConstraint activateConstraints:@[
+        [brandText.leadingAnchor constraintEqualToAnchor:brandRow.leadingAnchor constant:2],
+        [brandText.trailingAnchor constraintEqualToAnchor:brandRow.trailingAnchor constant:-2],
+        [brandText.topAnchor constraintEqualToAnchor:brandRow.topAnchor constant:4],
+        [brandText.bottomAnchor constraintEqualToAnchor:brandRow.bottomAnchor constant:-4],
+    ]];
     [content addArrangedSubview:brandRow];
 
     UIView *statusCard = [UIView new];

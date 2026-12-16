@@ -64,8 +64,13 @@ for operation, body in (("apply", patch_apply), ("restore", patch_restore)):
     require(body, "&transactionBackup, &error)", f"patch {operation} receives its transaction backup unit")
     require(body, "wq_patch_discard_write_backup(transactionBackup, patch[@\"name\"]);",
         f"patch {operation} deletes the redundant backup after success")
-require(patches, 'UIImageView *avatar = [[UIImageView alloc] initWithImage:[UIImage imageNamed:@"AppIcon1024"]];',
-    "Patches uses the TREM BALA icon asset")
+require(patches, 'UIImageView *animatedLogo = [[UIImageView alloc] initWithImage:[UIImage imageNamed:@"AppIcon1024"]];',
+    "Patches header uses an animated TREM BALA logo")
+require(patches, 'self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;',
+    "large Patches title is removed")
+require(patches, 'addButton.menu = _addMenu;', "the plus menu moves into the TREM BALA header")
+require(patches, '[animatedLogo.layer addAnimation:pulse forKey:@"trem-bala-logo-pulse"];',
+    "top TREM BALA logo animates")
 require(build_script, 'cp "$ROOT/icons/AppIcon1024.png" "$APP/AppIcon1024.png"',
     "build packages the TREM BALA icon as a loadable image resource")
 require(build_script, 'cmp -s "$ROOT/icons/AppIcon1024.png" "$app_path/AppIcon1024.png"',
