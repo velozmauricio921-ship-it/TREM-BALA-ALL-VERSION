@@ -688,6 +688,9 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     [super viewDidLoad];
     self.title = nil;
     self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
+    UINavigationBarAppearance *scrollEdge = [UINavigationBarAppearance new];
+    [scrollEdge configureWithTransparentBackground];
+    self.navigationController.navigationBar.scrollEdgeAppearance = scrollEdge;
     self.tableView.backgroundColor = [UIColor colorWithRed:0.018 green:0.035 blue:0.055 alpha:1.0];
     self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
     self.tableView.rowHeight = 158;
@@ -708,7 +711,7 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
 
 - (UIView *)patchesHeaderView
 {
-    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, CGRectGetWidth(self.tableView.bounds), 406)];
+    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, CGRectGetWidth(self.tableView.bounds), 426)];
     UIStackView *content = [[UIStackView alloc] initWithFrame:CGRectZero];
     content.translatesAutoresizingMaskIntoConstraints = NO;
     content.axis = UILayoutConstraintAxisVertical;
@@ -729,16 +732,22 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     bannerFrame.clipsToBounds = YES;
     [bannerFrame addSubview:gifBanner];
     [NSLayoutConstraint activateConstraints:@[
-        [bannerFrame.heightAnchor constraintEqualToConstant:110],
+        [bannerFrame.heightAnchor constraintEqualToConstant:180],
+        [bannerFrame.leadingAnchor constraintEqualToAnchor:header.leadingAnchor],
+        [bannerFrame.trailingAnchor constraintEqualToAnchor:header.trailingAnchor],
+        [bannerFrame.topAnchor constraintEqualToAnchor:header.topAnchor constant:-36],
         [gifBanner.leadingAnchor constraintEqualToAnchor:bannerFrame.leadingAnchor],
         [gifBanner.trailingAnchor constraintEqualToAnchor:bannerFrame.trailingAnchor],
         [gifBanner.topAnchor constraintEqualToAnchor:bannerFrame.topAnchor],
         [gifBanner.bottomAnchor constraintEqualToAnchor:bannerFrame.bottomAnchor],
     ]];
-    UIStackView *logoRow = [[UIStackView alloc] initWithArrangedSubviews:@[bannerFrame]];
-    logoRow.axis = UILayoutConstraintAxisVertical;
-    logoRow.alignment = UIStackViewAlignmentCenter;
-    [content addArrangedSubview:logoRow];
+    [header addSubview:bannerFrame];
+    [NSLayoutConstraint activateConstraints:@[
+        [content.topAnchor constraintEqualToAnchor:bannerFrame.bottomAnchor constant:14],
+        [content.leadingAnchor constraintEqualToAnchor:header.leadingAnchor],
+        [content.trailingAnchor constraintEqualToAnchor:header.trailingAnchor],
+        [content.bottomAnchor constraintEqualToAnchor:header.bottomAnchor],
+    ]];
     if (!UIAccessibilityIsReduceMotionEnabled()) {
         NSURL *gifURL = [NSBundle.mainBundle URLForResource:@"PatchesBanner" withExtension:@"gif"];
         if (gifURL) {
@@ -903,14 +912,8 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     optionsRow.distribution = UIStackViewDistributionEqualSpacing;
     [content addArrangedSubview:optionsRow];
 
-    content.layoutMargins = UIEdgeInsetsMake(13, 14, 8, 14);
+    content.layoutMargins = UIEdgeInsetsMake(0, 14, 8, 14);
     content.layoutMarginsRelativeArrangement = YES;
-    [NSLayoutConstraint activateConstraints:@[
-        [content.topAnchor constraintEqualToAnchor:header.topAnchor],
-        [content.leadingAnchor constraintEqualToAnchor:header.leadingAnchor],
-        [content.trailingAnchor constraintEqualToAnchor:header.trailingAnchor],
-        [content.bottomAnchor constraintEqualToAnchor:header.bottomAnchor],
-    ]];
     return header;
 }
 
