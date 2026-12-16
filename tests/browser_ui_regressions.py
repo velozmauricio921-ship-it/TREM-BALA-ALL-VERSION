@@ -9,6 +9,7 @@ ui = (ROOT / "WQUI.m").read_text(encoding="utf-8")
 header = (ROOT / "WQSharing.h").read_text(encoding="utf-8")
 web = (ROOT / "WQWebServer.m").read_text(encoding="utf-8")
 patches = (ROOT / "WQPatch.m").read_text(encoding="utf-8")
+auth_gate = (ROOT / "WQAuthGate.m").read_text(encoding="utf-8")
 
 
 def require(text: str, needle: str, label: str) -> None:
@@ -30,6 +31,11 @@ require(main, "void wq_set_favorite(NSString *path, NSString *_Nullable title, B
 require(main, "wq_baij_store_auth_setup(self, window);", "KeyAuth gate is installed for each scene")
 require(main, "window.rootViewController = gate;", "login gate precedes the app UI")
 require(main, "strongDelegate.window.rootViewController = wq_make_root_view_controller();", "successful login opens the app")
+auth_callback = main.split("gate.onAuthenticated = ^", 1)[1].split("gate.onAuthenticationExpired", 1)[0]
+if auth_callback.index("if (!wq_auth_has_valid_session())") > auth_callback.index("strongDelegate.window.rootViewController = wq_make_root_view_controller();"):
+    raise AssertionError("the scene must recheck the KeyAuth session before opening the app")
+design_rebuild = main.split("static void wq_apply_design(void)", 1)[1].split("#pragma mark - Full scan", 1)[0]
+require(design_rebuild, "if (!wq_auth_has_valid_session())", "design changes cannot reopen the app without a valid KeyAuth session")
 require(main, "if (!pendingURL) wq_open_patches_after_login(strongDelegate.window.rootViewController);",
     "successful login opens Patches while preserving pending file routes")
 require(main, "strongDelegate.window.rootViewController = strongGate;", "expired login returns to the gate")
@@ -44,6 +50,21 @@ require(patches, "if (!packageID.length || [availableIDs containsObject:packageI
     "server-owned patches reconcile even if the defaults index is missing")
 require(patches, "if (candidates.count != 1) continue;", "legacy server imports are matched only when their name is unique")
 require(patches, "metadata[@\"serverPackageID\"] = packageID;", "legacy server imports acquire ownership before reconciliation")
+require(patches, 'UIImageView *avatar = [[UIImageView alloc] initWithImage:[UIImage imageNamed:@"AppIcon1024"]];',
+    "Patches uses the TREM BALA icon asset")
+forbid(patches, 'systemImageNamed:@"bolt.fill"', "generic lightning mark in Patches")
+require(auth_gate, 'UIImageView *keyIcon = [[UIImageView alloc] initWithImage:[UIImage imageNamed:@"AppIcon1024"]];',
+    "license field uses the TREM BALA icon asset")
+forbid(auth_gate, 'systemImageNamed:@"key.fill"', "generic key mark in the license field")
+require(auth_gate, "if (!wq_auth_has_valid_session()) return nil;", "license expiry is bound to the active HWID session")
+complete_auth = auth_gate.split("- (void)completeAuthenticationForLicense:", 1)[1].split("- (void)beginSessionMonitoring", 1)[0]
+require(complete_auth, "!wq_auth_session_is_valid(cleanLicense) || !wq_auth_access_token().length",
+    "login completion refuses invalid sessions and missing KeyAuth tokens")
+require(patches, 'NSDate *keyExpiryDate = wq_auth_license_expiry_date();', "Device Status reads the confirmed license expiry")
+require(patches, '@[@"hourglass", @"Key", keyTimeRemaining', "Device Status shows compact remaining license time")
+apps_source = (ROOT / "WQApps.m").read_text(encoding="utf-8")
+forbid(apps_source, "pickBackupToShare", "external backup sharing from Apps")
+forbid(apps_source, "wq_share_folder", "external backup sharing from Apps")
 forbid(main, "WQ Files", "old in-app product name")
 forbid(main, "WQ FILES", "old uppercase product name")
 forbid(main, '@"About"', "removed About setting")

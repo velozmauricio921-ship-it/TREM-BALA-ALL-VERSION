@@ -9243,6 +9243,10 @@ static void wq_baij_store_auth_setup(WQSceneDelegate *delegate, UIWindow *window
     gate.onAuthenticated = ^(NSURL *pendingURL) {
         WQSceneDelegate *strongDelegate = weakDelegate;
         if (!strongDelegate.window) return;
+        if (!wq_auth_has_valid_session()) {
+            [strongDelegate.authGate showSessionExpired];
+            return;
+        }
         strongDelegate.window.rootViewController = wq_make_root_view_controller();
         if (!pendingURL) wq_open_patches_after_login(strongDelegate.window.rootViewController);
         [strongDelegate applyThemeTint];
@@ -9349,8 +9353,13 @@ static void wq_apply_design(void)
 {
     for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
         if (![scene.delegate isKindOfClass:WQSceneDelegate.class]) continue;
-        UIWindow *window = ((WQSceneDelegate *)scene.delegate).window;
+        WQSceneDelegate *delegate = (WQSceneDelegate *)scene.delegate;
+        UIWindow *window = delegate.window;
         if (!window) continue;
+        if (!wq_auth_has_valid_session()) {
+            if (delegate.authGate) [delegate.authGate showSessionExpired];
+            continue;
+        }
         if (window.rootViewController.presentedViewController)
             [window.rootViewController dismissViewControllerAnimated:NO completion:nil];
         [UIView transitionWithView:window duration:0.3 options:UIViewAnimationOptionTransitionCrossDissolve animations:^{

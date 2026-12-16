@@ -338,6 +338,12 @@ BOOL wq_auth_has_valid_session(void)
     return license.length > 0 && wq_auth_session_is_valid(license);
 }
 
+NSDate * _Nullable wq_auth_license_expiry_date(void)
+{
+    if (!wq_auth_has_valid_session()) return nil;
+    return wq_auth_expiry([NSUserDefaults.standardUserDefaults stringForKey:kWQAuthExpiryKey]);
+}
+
 static BOOL wq_auth_should_force_logout(void)
 {
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
@@ -768,10 +774,9 @@ static void wq_auth_validate(NSString *license, WQAuthCompletion completion)
     _licenseField.accessibilityLabel = WQLocalized(@"Key");
     [_licenseField addTarget:self action:@selector(submit) forControlEvents:UIControlEventEditingDidEndOnExit];
     [_licenseField.heightAnchor constraintEqualToConstant:50].active = YES;
-    UIImageView *keyIcon = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"key.fill"]];
-    keyIcon.tintColor = [UIColor colorWithRed:0.15 green:0.76 blue:0.91 alpha:1.0];
+    UIImageView *keyIcon = [[UIImageView alloc] initWithImage:[UIImage imageNamed:@"AppIcon1024"]];
     keyIcon.contentMode = UIViewContentModeScaleAspectFit;
-    keyIcon.frame = CGRectMake(0, 0, 18, 18);
+    keyIcon.frame = CGRectMake(0, 0, 22, 22);
     UIView *keyContainer = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 42, 44)];
     keyIcon.center = CGPointMake(22, 22);
     [keyContainer addSubview:keyIcon];
@@ -925,6 +930,17 @@ static void wq_auth_validate(NSString *license, WQAuthCompletion completion)
 
 - (void)completeAuthenticationForLicense:(NSString *)license
 {
+    NSString *cleanLicense = [license stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if (![wq_auth_saved_license() isEqualToString:cleanLicense] ||
+        !wq_auth_session_is_valid(cleanLicense) || !wq_auth_access_token().length) {
+        wq_auth_clear_session();
+        _activeLicense = nil;
+        _rememberSwitch.on = NO;
+        _licenseField.text = @"";
+        _statusLabel.text = @"La sesión de KeyAuth no es válida. Activa una licencia válida.";
+        _statusLabel.textColor = UIColor.systemRedColor;
+        return;
+    }
     _activeLicense = [license copy];
     [self beginSessionMonitoring];
     void (^authenticated)(NSURL *) = self.onAuthenticated;

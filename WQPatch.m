@@ -678,11 +678,9 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     content.spacing = 14;
     [header addSubview:content];
 
-    UIImage *brandIcon = [UIImage imageNamed:@"AppIcon1024"] ?: [UIImage imageNamed:@"AppIcon"];
-    UIImageView *avatar = [[UIImageView alloc] initWithImage:(brandIcon ?: [UIImage systemImageNamed:@"bolt.fill"])];
+    UIImageView *avatar = [[UIImageView alloc] initWithImage:[UIImage imageNamed:@"AppIcon1024"]];
     avatar.translatesAutoresizingMaskIntoConstraints = NO;
     avatar.contentMode = UIViewContentModeScaleAspectFill;
-    avatar.tintColor = [UIColor colorWithRed:0.25 green:0.82 blue:0.90 alpha:1.0];
     avatar.backgroundColor = [UIColor colorWithRed:0.05 green:0.15 blue:0.19 alpha:1.0];
     avatar.layer.cornerRadius = 25;
     avatar.layer.borderWidth = 2;
@@ -734,10 +732,22 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     NSString *deviceLine = wq_device_line();
     NSRange osMarker = [deviceLine rangeOfString:@" · iOS "];
     NSString *deviceName = osMarker.location == NSNotFound ? deviceLine : [deviceLine substringToIndex:osMarker.location];
+    NSString *keyTimeRemaining = WQLocalized(@"Unknown");
+    NSDate *keyExpiryDate = wq_auth_license_expiry_date();
+    if (keyExpiryDate) {
+        NSDateComponentsFormatter *timeFormatter = [NSDateComponentsFormatter new];
+        timeFormatter.unitsStyle = NSDateComponentsFormatterUnitsStyleAbbreviated;
+        timeFormatter.allowedUnits = NSCalendarUnitDay | NSCalendarUnitHour | NSCalendarUnitMinute;
+        timeFormatter.maximumUnitCount = 2;
+        timeFormatter.zeroFormattingBehavior = NSDateComponentsFormatterZeroFormattingBehaviorDropAll;
+        NSString *formatted = [timeFormatter stringFromTimeInterval:keyExpiryDate.timeIntervalSinceNow];
+        if (formatted.length) keyTimeRemaining = formatted;
+    }
     NSArray<NSArray<NSString *> *> *rows = @[
         @[@"apple.logo", @"iOS", UIDevice.currentDevice.systemVersion, @"0.15,0.78,0.89"],
         @[@"iphone", @"Device", deviceName, @"0.10,0.72,0.85"],
         @[@"checkmark.seal.fill", @"Supported", WQLocalized(@"Supported").uppercaseString, @"0.16,0.82,0.47"],
+        @[@"hourglass", @"Key", keyTimeRemaining, @"0.10,0.78,0.89"],
     ];
     UIStackView *statusRows = [[UIStackView alloc] initWithFrame:CGRectZero];
     statusRows.axis = UILayoutConstraintAxisVertical;
@@ -953,12 +963,12 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     card.layer.borderColor = [UIColor colorWithRed:0.11 green:0.54 blue:0.64 alpha:0.64].CGColor;
     card.clipsToBounds = YES;
 
-    UIImageView *bolt = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"bolt.fill"]];
-    bolt.translatesAutoresizingMaskIntoConstraints = NO;
-    bolt.contentMode = UIViewContentModeScaleAspectFit;
-    bolt.tintColor = [UIColor colorWithRed:0.10 green:0.79 blue:0.92 alpha:1.0];
+    UIImageView *brandMark = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"key.horizontal.fill"]];
+    brandMark.translatesAutoresizingMaskIntoConstraints = NO;
+    brandMark.contentMode = UIViewContentModeScaleAspectFit;
+    brandMark.tintColor = [UIColor colorWithRed:0.10 green:0.79 blue:0.92 alpha:1.0];
     [NSLayoutConstraint activateConstraints:@[
-        [bolt.widthAnchor constraintEqualToConstant:17], [bolt.heightAnchor constraintEqualToConstant:20],
+        [brandMark.widthAnchor constraintEqualToConstant:22], [brandMark.heightAnchor constraintEqualToConstant:18],
     ]];
 
     UILabel *state = [UILabel new];
@@ -972,7 +982,7 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     state.textAlignment = NSTextAlignmentRight;
 
     UIView *spacer = [UIView new];
-    NSMutableArray<UIView *> *topItems = [NSMutableArray arrayWithObjects:bolt, spacer, state, nil];
+    NSMutableArray<UIView *> *topItems = [NSMutableArray arrayWithObjects:brandMark, spacer, state, nil];
     if (!hasError) {
         UISwitch *toggle = [UISwitch new];
         toggle.transform = CGAffineTransformMakeScale(0.78, 0.78);
