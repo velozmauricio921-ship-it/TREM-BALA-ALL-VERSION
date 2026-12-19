@@ -767,6 +767,8 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     NSArray<NSDictionary *> *_patches;
     NSString *_subcategory;
     UIImageView *_bannerView;
+    UIStackView *_headerContentView;
+    UIImage *_cardBackgroundImage;
     WQPatchPickerMode _pickerMode;
     BOOL _serverSyncInFlight;
     NSTimer *_serverSyncTimer;
@@ -790,11 +792,16 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     [super viewDidLoad];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(patchCatalogDidChange:) name:kWQPatchCatalogChangedNotification object:nil];
     self.title = nil;
+    NSURL *backgroundURL = [NSBundle.mainBundle URLForResource:@"PatchesBanner" withExtension:@"gif"];
+    _cardBackgroundImage = backgroundURL
+        ? (UIAccessibilityIsReduceMotionEnabled() ? [UIImage imageWithContentsOfFile:backgroundURL.path] : wq_patch_animated_gif(backgroundURL))
+        : nil;
+    if (!_cardBackgroundImage && backgroundURL) _cardBackgroundImage = [UIImage imageWithContentsOfFile:backgroundURL.path];
     self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
     self.tableView.backgroundColor = [UIColor colorWithRed:0.016 green:0.008 blue:0.015 alpha:1.0];
     self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
-    self.tableView.rowHeight = 158;
-    self.tableView.estimatedRowHeight = 158;
+    self.tableView.rowHeight = 176;
+    self.tableView.estimatedRowHeight = 176;
     self.tableView.contentInset = UIEdgeInsetsMake(0, 0, 20, 0);
     self.tableView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
     UINavigationBarAppearance *transparentAppearance = [UINavigationBarAppearance new];
@@ -828,6 +835,13 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     [NSNotificationCenter.defaultCenter removeObserver:self name:kWQPatchCatalogChangedNotification object:nil];
 }
 
+- (void)refreshCatalog
+{
+    [self reload];
+    [self syncServerPackages];
+    [self syncServerBanner];
+}
+
 - (void)syncServerBanner
 {
     NSString *token = wq_auth_access_token();
@@ -856,7 +870,11 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
             if (!image) image = [UIImage imageWithContentsOfFile:cachePath];
             dispatch_async(dispatch_get_main_queue(), ^{
                 WQPatchViewController *strongSelf = weakSelf;
-                if (strongSelf && image) strongSelf->_bannerView.image = image;
+                if (strongSelf && image) {
+                    strongSelf->_bannerView.image = image;
+                    strongSelf->_cardBackgroundImage = image;
+                    [strongSelf.tableView reloadData];
+                }
             });
         });
     }] resume];
@@ -864,14 +882,16 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
 
 - (UIView *)patchesHeaderView
 {
-    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, CGRectGetWidth(self.tableView.bounds), 430)];
+    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, CGRectGetWidth(self.tableView.bounds), 1)];
     UIStackView *content = [[UIStackView alloc] initWithFrame:CGRectZero];
     content.translatesAutoresizingMaskIntoConstraints = NO;
+    _headerContentView = content;
     content.axis = UILayoutConstraintAxisVertical;
     content.spacing = 14;
     [header addSubview:content];
 
-    UIImageView *gifBanner = [[UIImageView alloc] initWithImage:[UIImage imageNamed:@"AppIcon1024"]];
+    UIImageView *gifBanner = [[UIImageView alloc] initWithImage:
+        ([UIImage imageNamed:@"PatchesBanner"] ?: [UIImage imageNamed:@"AppIcon1024"])];
     _bannerView = gifBanner;
     gifBanner.translatesAutoresizingMaskIntoConstraints = NO;
     gifBanner.contentMode = UIViewContentModeScaleAspectFill;
@@ -880,16 +900,41 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     bannerFrame.translatesAutoresizingMaskIntoConstraints = NO;
     bannerFrame.clipsToBounds = YES;
     [bannerFrame addSubview:gifBanner];
-    [header addSubview:bannerFrame];
     [NSLayoutConstraint activateConstraints:@[
-        [bannerFrame.heightAnchor constraintEqualToConstant:140],
-        [bannerFrame.topAnchor constraintEqualToAnchor:header.topAnchor constant:8],
-        [bannerFrame.leadingAnchor constraintEqualToAnchor:header.leadingAnchor],
-        [bannerFrame.trailingAnchor constraintEqualToAnchor:header.trailingAnchor],
+        [bannerFrame.heightAnchor constraintEqualToConstant:220],
         [gifBanner.leadingAnchor constraintEqualToAnchor:bannerFrame.leadingAnchor],
         [gifBanner.trailingAnchor constraintEqualToAnchor:bannerFrame.trailingAnchor],
         [gifBanner.topAnchor constraintEqualToAnchor:bannerFrame.topAnchor],
         [gifBanner.bottomAnchor constraintEqualToAnchor:bannerFrame.bottomAnchor],
+    ]];
+    bannerFrame.layer.cornerRadius = 22;
+    bannerFrame.layer.borderWidth = 1.2;
+    bannerFrame.layer.borderColor = [UIColor colorWithRed:0.94 green:0.16 blue:0.22 alpha:0.82].CGColor;
+    UILabel *categoryTitle = [UILabel new];
+    categoryTitle.translatesAutoresizingMaskIntoConstraints = NO;
+    categoryTitle.text = _subcategory.uppercaseString;
+    categoryTitle.textColor = UIColor.whiteColor;
+    categoryTitle.font = [UIFont systemFontOfSize:32 weight:UIFontWeightHeavy];
+    categoryTitle.adjustsFontSizeToFitWidth = YES;
+    categoryTitle.minimumScaleFactor = 0.75;
+    categoryTitle.numberOfLines = 1;
+    categoryTitle.shadowColor = [UIColor colorWithWhite:0 alpha:0.85];
+    categoryTitle.shadowOffset = CGSizeMake(0, 2);
+    [bannerFrame addSubview:categoryTitle];
+    [NSLayoutConstraint activateConstraints:@[
+        [categoryTitle.leadingAnchor constraintEqualToAnchor:bannerFrame.leadingAnchor constant:18],
+        [categoryTitle.trailingAnchor constraintLessThanOrEqualToAnchor:bannerFrame.trailingAnchor constant:-18],
+        [categoryTitle.bottomAnchor constraintEqualToAnchor:bannerFrame.bottomAnchor constant:-39],
+    ]];
+    UILabel *heroBrand = [UILabel new];
+    heroBrand.translatesAutoresizingMaskIntoConstraints = NO;
+    heroBrand.text = WQLocalized(@"TREM BALA");
+    heroBrand.textColor = [UIColor colorWithRed:0.94 green:0.16 blue:0.22 alpha:1.0];
+    heroBrand.font = [UIFont systemFontOfSize:11 weight:UIFontWeightHeavy];
+    [bannerFrame addSubview:heroBrand];
+    [NSLayoutConstraint activateConstraints:@[
+        [heroBrand.leadingAnchor constraintEqualToAnchor:bannerFrame.leadingAnchor constant:19],
+        [heroBrand.bottomAnchor constraintEqualToAnchor:bannerFrame.bottomAnchor constant:-15],
     ]];
     if (!UIAccessibilityIsReduceMotionEnabled()) {
         NSString *cachePath = wq_patch_banner_cache_path();
@@ -909,12 +954,12 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
 
     UILabel *brand = [UILabel new];
     brand.text = WQLocalized(@"TREM BALA");
-    brand.textColor = UIColor.whiteColor;
+    brand.textColor = [UIColor colorWithRed:0.94 green:0.16 blue:0.22 alpha:1.0];
     brand.font = [UIFont systemFontOfSize:20 weight:UIFontWeightHeavy];
     brand.adjustsFontForContentSizeCategory = YES;
     brand.numberOfLines = 1;
     UILabel *subtitle = [UILabel new];
-    subtitle.text = WQLocalized(@"PATCH CONTROL CENTER");
+    subtitle.text = [WQLocalized(_subcategory) uppercaseString];
     subtitle.textColor = [UIColor colorWithRed:0.98 green:0.30 blue:0.34 alpha:1.0];
     subtitle.font = [UIFont systemFontOfSize:9 weight:UIFontWeightBold];
     subtitle.adjustsFontForContentSizeCategory = YES;
@@ -931,8 +976,19 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     [NSLayoutConstraint activateConstraints:@[
         [addButton.widthAnchor constraintEqualToConstant:44], [addButton.heightAnchor constraintEqualToConstant:44],
     ]];
+    UIButton *refreshButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [refreshButton setImage:[UIImage systemImageNamed:@"arrow.clockwise"] forState:UIControlStateNormal];
+    refreshButton.tintColor = [UIColor colorWithRed:0.94 green:0.16 blue:0.22 alpha:1.0];
+    refreshButton.layer.cornerRadius = 20;
+    refreshButton.layer.borderWidth = 1;
+    refreshButton.layer.borderColor = [UIColor colorWithRed:0.94 green:0.16 blue:0.22 alpha:0.55].CGColor;
+    refreshButton.accessibilityLabel = WQLocalizedNullable(@"Refresh patches");
+    [refreshButton addTarget:self action:@selector(refreshCatalog) forControlEvents:UIControlEventTouchUpInside];
+    [NSLayoutConstraint activateConstraints:@[
+        [refreshButton.widthAnchor constraintEqualToConstant:40], [refreshButton.heightAnchor constraintEqualToConstant:40],
+    ]];
     UIView *titleSpacer = [UIView new];
-    UIStackView *brandTitleRow = [[UIStackView alloc] initWithArrangedSubviews:@[brand, titleSpacer, addButton]];
+    UIStackView *brandTitleRow = [[UIStackView alloc] initWithArrangedSubviews:@[brand, titleSpacer, refreshButton, addButton]];
     brandTitleRow.axis = UILayoutConstraintAxisHorizontal;
     brandTitleRow.alignment = UIStackViewAlignmentCenter;
     brandTitleRow.spacing = 8;
@@ -966,6 +1022,7 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
         [brandContent.bottomAnchor constraintEqualToAnchor:brandRow.bottomAnchor constant:-4],
     ]];
     [content addArrangedSubview:brandRow];
+    [content addArrangedSubview:bannerFrame];
 
     UIView *statusCard = [UIView new];
     statusCard.translatesAutoresizingMaskIntoConstraints = NO;
@@ -979,7 +1036,7 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     statusTitle.text = WQLocalized(@"Device Status").uppercaseString;
     statusTitle.textColor = [UIColor colorWithRed:0.94 green:0.16 blue:0.22 alpha:1.0];
     statusTitle.font = [UIFont systemFontOfSize:10 weight:UIFontWeightBold];
-    statusTitle.adjustsFontForContentSizeCategory = YES;
+     statusTitle.adjustsFontSizeToFitWidth = YES;
 
     NSString *deviceLine = wq_device_line();
     NSRange osMarker = [deviceLine rangeOfString:@" · iOS "];
@@ -1044,6 +1101,74 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     ]];
     [content addArrangedSubview:statusCard];
 
+    UILabel *categoryLabel = [UILabel new];
+    categoryLabel.text = _subcategory.uppercaseString;
+    categoryLabel.textColor = UIColor.whiteColor;
+    categoryLabel.font = [UIFont systemFontOfSize:22 weight:UIFontWeightHeavy];
+    categoryLabel.adjustsFontSizeToFitWidth = YES;
+    categoryLabel.minimumScaleFactor = 0.8;
+    UIView *brandBadge = [UIView new];
+    brandBadge.translatesAutoresizingMaskIntoConstraints = NO;
+    brandBadge.backgroundColor = [UIColor colorWithRed:0.18 green:0.02 blue:0.04 alpha:0.9];
+    brandBadge.layer.cornerRadius = 16;
+    brandBadge.layer.borderWidth = 1;
+    brandBadge.layer.borderColor = [UIColor colorWithRed:0.94 green:0.16 blue:0.22 alpha:0.65].CGColor;
+    UIImageView *badgeIcon = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"checkmark.seal.fill"]];
+    badgeIcon.translatesAutoresizingMaskIntoConstraints = NO;
+    badgeIcon.tintColor = [UIColor colorWithRed:0.94 green:0.16 blue:0.22 alpha:1.0];
+    UILabel *badgeTitle = [UILabel new];
+    badgeTitle.text = WQLocalized(@"TREM BALA");
+    badgeTitle.textColor = [UIColor colorWithRed:0.94 green:0.16 blue:0.22 alpha:1.0];
+    badgeTitle.font = [UIFont systemFontOfSize:10 weight:UIFontWeightHeavy];
+    UIStackView *badgeContent = [[UIStackView alloc] initWithArrangedSubviews:@[badgeIcon, badgeTitle]];
+    badgeContent.translatesAutoresizingMaskIntoConstraints = NO;
+    badgeContent.axis = UILayoutConstraintAxisHorizontal;
+    badgeContent.alignment = UIStackViewAlignmentCenter;
+    badgeContent.spacing = 6;
+    [brandBadge addSubview:badgeContent];
+    [NSLayoutConstraint activateConstraints:@[
+        [badgeIcon.widthAnchor constraintEqualToConstant:15], [badgeIcon.heightAnchor constraintEqualToConstant:15],
+        [badgeContent.leadingAnchor constraintEqualToAnchor:brandBadge.leadingAnchor constant:10],
+        [badgeContent.trailingAnchor constraintEqualToAnchor:brandBadge.trailingAnchor constant:-10],
+        [badgeContent.topAnchor constraintEqualToAnchor:brandBadge.topAnchor constant:7],
+        [badgeContent.bottomAnchor constraintEqualToAnchor:brandBadge.bottomAnchor constant:-7],
+    ]];
+    UIStackView *categoryRow = [[UIStackView alloc] initWithArrangedSubviews:@[categoryLabel, brandBadge]];
+    categoryRow.axis = UILayoutConstraintAxisHorizontal;
+    categoryRow.alignment = UIStackViewAlignmentCenter;
+    categoryRow.distribution = UIStackViewDistributionEqualSpacing;
+    [categoryRow.heightAnchor constraintEqualToConstant:38].active = YES;
+    [content insertArrangedSubview:categoryRow atIndex:1];
+
+    UIImageView *keyClock = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"clock"]];
+    keyClock.translatesAutoresizingMaskIntoConstraints = NO;
+    keyClock.tintColor = [UIColor colorWithRed:0.94 green:0.16 blue:0.22 alpha:1.0];
+    [NSLayoutConstraint activateConstraints:@[
+        [keyClock.widthAnchor constraintEqualToConstant:18], [keyClock.heightAnchor constraintEqualToConstant:18],
+    ]];
+    UILabel *keyTimeLabel = [UILabel new];
+    keyTimeLabel.text = WQLocalized(@"KEY TIME LEFT");
+    keyTimeLabel.textColor = [UIColor colorWithWhite:1 alpha:0.72];
+    keyTimeLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightBold];
+    UILabel *keyTimeValue = [UILabel new];
+    keyTimeValue.text = keyTimeRemaining;
+    keyTimeValue.textColor = UIColor.whiteColor;
+    keyTimeValue.font = [UIFont monospacedSystemFontOfSize:13 weight:UIFontWeightBold];
+    keyTimeValue.textAlignment = NSTextAlignmentRight;
+    keyTimeValue.adjustsFontSizeToFitWidth = YES;
+    keyTimeValue.minimumScaleFactor = 0.75;
+    UIView *keyTimeSpacer = [UIView new];
+    UIStackView *keyTimeLeading = [[UIStackView alloc] initWithArrangedSubviews:@[keyClock, keyTimeLabel]];
+    keyTimeLeading.axis = UILayoutConstraintAxisHorizontal;
+    keyTimeLeading.alignment = UIStackViewAlignmentCenter;
+    keyTimeLeading.spacing = 9;
+    UIStackView *keyTimeRow = [[UIStackView alloc] initWithArrangedSubviews:@[keyTimeLeading, keyTimeSpacer, keyTimeValue]];
+    keyTimeRow.axis = UILayoutConstraintAxisHorizontal;
+    keyTimeRow.alignment = UIStackViewAlignmentCenter;
+    keyTimeRow.spacing = 8;
+    [keyTimeRow.heightAnchor constraintEqualToConstant:28].active = YES;
+    [content insertArrangedSubview:keyTimeRow atIndex:2];
+
     UILabel *options = [UILabel new];
     options.text = WQLocalized(@"Patch Options").uppercaseString;
     options.textColor = [UIColor colorWithRed:0.94 green:0.16 blue:0.22 alpha:1.0];
@@ -1052,16 +1177,20 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     hint.text = WQLocalized(@"Select to enable").uppercaseString;
     hint.textColor = [UIColor colorWithWhite:1 alpha:0.48];
     hint.font = [UIFont systemFontOfSize:9 weight:UIFontWeightSemibold];
-    UIStackView *optionsRow = [[UIStackView alloc] initWithArrangedSubviews:@[options, hint]];
+    UIView *rule = [UIView new];
+    rule.translatesAutoresizingMaskIntoConstraints = NO;
+    rule.backgroundColor = [UIColor colorWithRed:0.94 green:0.16 blue:0.22 alpha:0.78];
+    [rule.heightAnchor constraintEqualToConstant:1].active = YES;
+    UIStackView *optionsRow = [[UIStackView alloc] initWithArrangedSubviews:@[options, rule, hint]];
     optionsRow.axis = UILayoutConstraintAxisHorizontal;
     optionsRow.alignment = UIStackViewAlignmentCenter;
-    optionsRow.distribution = UIStackViewDistributionEqualSpacing;
+    optionsRow.distribution = UIStackViewDistributionFill;
     [content addArrangedSubview:optionsRow];
 
     content.layoutMargins = UIEdgeInsetsMake(0, 14, 8, 14);
     content.layoutMarginsRelativeArrangement = YES;
     [NSLayoutConstraint activateConstraints:@[
-        [content.topAnchor constraintEqualToAnchor:bannerFrame.bottomAnchor constant:12],
+        [content.topAnchor constraintEqualToAnchor:header.topAnchor constant:8],
         [content.leadingAnchor constraintEqualToAnchor:header.leadingAnchor],
         [content.trailingAnchor constraintEqualToAnchor:header.trailingAnchor],
         [content.bottomAnchor constraintEqualToAnchor:header.bottomAnchor],
@@ -1082,10 +1211,21 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
             self.tableView.contentOffset = CGPointMake(self.tableView.contentOffset.x, -bannerTopInset);
     }
     UIView *header = self.tableView.tableHeaderView;
+    UIStackView *headerContent = _headerContentView;
     CGFloat width = CGRectGetWidth(self.tableView.bounds);
-    if (!header || width <= 0 || fabs(CGRectGetWidth(header.frame) - width) < 0.5) return;
+    if (!header || !headerContent || width <= 0) return;
     header.frame = CGRectMake(0, 0, width, CGRectGetHeight(header.frame));
-    self.tableView.tableHeaderView = header;
+    [header setNeedsLayout];
+    [header layoutIfNeeded];
+    [headerContent setNeedsLayout];
+    CGSize fittingSize = [headerContent systemLayoutSizeFittingSize:CGSizeMake(width, 0)
+        withHorizontalFittingPriority:UILayoutPriorityRequired
+        verticalFittingPriority:UILayoutPriorityFittingSizeLevel];
+    CGFloat fittingHeight = ceil(fittingSize.height + 8.0);
+    if (fittingHeight > 0 && fabs(CGRectGetHeight(header.frame) - fittingHeight) > 0.5) {
+        header.frame = CGRectMake(0, 0, width, fittingHeight);
+        self.tableView.tableHeaderView = header;
+    }
 }
 
 - (void)viewWillAppear:(BOOL)animated
@@ -1215,9 +1355,9 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
 }
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView { return 1; }
-- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return (NSInteger)((_patches.count + 1) / 2); }
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return (NSInteger)_patches.count; }
 
-- (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath { return 158; }
+- (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath { return 176; }
 
 - (UIView *)patchCardAtIndex:(NSUInteger)patchIndex
 {
@@ -1228,15 +1368,42 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     card.layer.cornerRadius = 17;
     card.layer.cornerCurve = kCACornerCurveContinuous;
     card.layer.borderWidth = 1;
-    card.layer.borderColor = [UIColor colorWithRed:0.11 green:0.54 blue:0.64 alpha:0.64].CGColor;
+    card.layer.borderColor = [UIColor colorWithRed:0.94 green:0.16 blue:0.22 alpha:0.82].CGColor;
     card.clipsToBounds = YES;
 
-    UIImageView *bolt = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"bolt.fill"]];
-    bolt.translatesAutoresizingMaskIntoConstraints = NO;
-    bolt.contentMode = UIViewContentModeScaleAspectFit;
-    bolt.tintColor = [UIColor colorWithRed:0.94 green:0.16 blue:0.22 alpha:1.0];
+    UIImageView *background = [[UIImageView alloc] initWithImage:_cardBackgroundImage];
+    background.translatesAutoresizingMaskIntoConstraints = NO;
+    background.contentMode = UIViewContentModeScaleAspectFill;
+    background.clipsToBounds = YES;
+    background.userInteractionEnabled = NO;
+    [card addSubview:background];
+    UIView *shade = [UIView new];
+    shade.translatesAutoresizingMaskIntoConstraints = NO;
+    shade.backgroundColor = [UIColor colorWithWhite:0 alpha:0.34];
+    shade.userInteractionEnabled = NO;
+    [card addSubview:shade];
     [NSLayoutConstraint activateConstraints:@[
-        [bolt.widthAnchor constraintEqualToConstant:17], [bolt.heightAnchor constraintEqualToConstant:20],
+        [background.widthAnchor constraintEqualToAnchor:card.widthAnchor multiplier:0.62],
+        [background.trailingAnchor constraintEqualToAnchor:card.trailingAnchor],
+        [background.topAnchor constraintEqualToAnchor:card.topAnchor],
+        [background.bottomAnchor constraintEqualToAnchor:card.bottomAnchor],
+        [shade.leadingAnchor constraintEqualToAnchor:card.leadingAnchor],
+        [shade.trailingAnchor constraintEqualToAnchor:card.trailingAnchor],
+        [shade.topAnchor constraintEqualToAnchor:card.topAnchor],
+        [shade.bottomAnchor constraintEqualToAnchor:card.bottomAnchor],
+    ]];
+
+    UIImage *targetImage = [UIImage systemImageNamed:@"scope"] ?: [UIImage systemImageNamed:@"viewfinder"];
+    UIImageView *targetIcon = [[UIImageView alloc] initWithImage:targetImage];
+    targetIcon.translatesAutoresizingMaskIntoConstraints = NO;
+    targetIcon.contentMode = UIViewContentModeScaleAspectFit;
+    targetIcon.tintColor = [UIColor colorWithRed:0.94 green:0.16 blue:0.22 alpha:1.0];
+    targetIcon.backgroundColor = [UIColor colorWithRed:0.20 green:0.025 blue:0.04 alpha:0.88];
+    targetIcon.layer.cornerRadius = 11;
+    targetIcon.layer.borderWidth = 1;
+    targetIcon.layer.borderColor = [UIColor colorWithRed:0.94 green:0.16 blue:0.22 alpha:0.7].CGColor;
+    [NSLayoutConstraint activateConstraints:@[
+        [targetIcon.widthAnchor constraintEqualToConstant:42], [targetIcon.heightAnchor constraintEqualToConstant:42],
     ]];
 
     UILabel *state = [UILabel new];
@@ -1250,20 +1417,20 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     state.textAlignment = NSTextAlignmentRight;
 
     UIView *spacer = [UIView new];
-    NSMutableArray<UIView *> *topItems = [NSMutableArray arrayWithObjects:bolt, spacer, state, nil];
+    NSMutableArray<UIView *> *topItems = [NSMutableArray arrayWithObject:state];
     if (!hasError) {
         UISwitch *toggle = [UISwitch new];
-        toggle.transform = CGAffineTransformMakeScale(0.78, 0.78);
+        toggle.transform = CGAffineTransformMakeScale(0.9, 0.9);
         toggle.tag = (NSInteger)patchIndex;
         toggle.on = applied;
-        toggle.onTintColor = [UIColor colorWithRed:0.02 green:0.68 blue:0.80 alpha:1.0];
+        toggle.onTintColor = [UIColor colorWithRed:0.94 green:0.16 blue:0.22 alpha:1.0];
         [toggle addTarget:self action:@selector(switchChanged:) forControlEvents:UIControlEventValueChanged];
         [topItems addObject:toggle];
     }
     UIStackView *top = [[UIStackView alloc] initWithArrangedSubviews:topItems];
     top.axis = UILayoutConstraintAxisHorizontal;
     top.alignment = UIStackViewAlignmentCenter;
-    top.spacing = 7;
+    top.spacing = 6;
 
     UILabel *name = [UILabel new];
     name.text = WQVerbatim(patch[@"name"] ?: @"");
@@ -1275,8 +1442,8 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
 
     UILabel *bundle = [UILabel new];
     bundle.text = [WQVerbatim(patch[@"bundleID"] ?: patch[@"error"] ?: @"") uppercaseString];
-    bundle.textColor = hasError ? UIColor.systemRedColor : [UIColor colorWithRed:0.12 green:0.77 blue:0.88 alpha:1.0];
-    bundle.font = [UIFont systemFontOfSize:9 weight:UIFontWeightBold];
+    bundle.textColor = hasError ? UIColor.systemRedColor : [UIColor colorWithRed:0.94 green:0.24 blue:0.30 alpha:1.0];
+    bundle.font = [UIFont systemFontOfSize:11 weight:UIFontWeightBold];
     bundle.adjustsFontSizeToFitWidth = YES;
     bundle.minimumScaleFactor = 0.72;
     bundle.lineBreakMode = NSLineBreakByTruncatingMiddle;
@@ -1286,20 +1453,30 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     files.text = hasError ? WQLocalized(@"Invalid Patch")
         : WQLocalizedFormat(@"%lu files", (unsigned long)[patch[@"files"] count]);
     files.textColor = [UIColor colorWithWhite:1 alpha:0.55];
-    files.font = [UIFont systemFontOfSize:9 weight:UIFontWeightSemibold];
+    files.font = [UIFont systemFontOfSize:11 weight:UIFontWeightSemibold];
     files.numberOfLines = 1;
 
-    UIStackView *content = [[UIStackView alloc] initWithArrangedSubviews:@[top, name, bundle, files]];
+    UIStackView *details = [[UIStackView alloc] initWithArrangedSubviews:@[name, bundle, files]];
+    details.axis = UILayoutConstraintAxisVertical;
+    details.alignment = UIStackViewAlignmentFill;
+    details.spacing = 6;
+    UIStackView *topRow = [[UIStackView alloc] initWithArrangedSubviews:@[targetIcon, spacer, top]];
+    topRow.axis = UILayoutConstraintAxisHorizontal;
+    topRow.alignment = UIStackViewAlignmentCenter;
+    topRow.spacing = 8;
+    UIStackView *content = [[UIStackView alloc] initWithArrangedSubviews:@[topRow, details]];
     content.translatesAutoresizingMaskIntoConstraints = NO;
     content.axis = UILayoutConstraintAxisVertical;
-    content.alignment = UIStackViewAlignmentFill;
-    content.spacing = 8;
+    content.alignment = UIStackViewAlignmentLeading;
+    content.spacing = 7;
+    [topRow.widthAnchor constraintEqualToAnchor:content.widthAnchor].active = YES;
+    [details.widthAnchor constraintEqualToAnchor:content.widthAnchor multiplier:0.68].active = YES;
     [card addSubview:content];
     [NSLayoutConstraint activateConstraints:@[
-        [content.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:12],
-        [content.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-12],
-        [content.topAnchor constraintEqualToAnchor:card.topAnchor constant:12],
-        [content.bottomAnchor constraintLessThanOrEqualToAnchor:card.bottomAnchor constant:-10],
+        [content.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:18],
+        [content.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-18],
+        [content.topAnchor constraintEqualToAnchor:card.topAnchor constant:15],
+        [content.bottomAnchor constraintLessThanOrEqualToAnchor:card.bottomAnchor constant:-14],
     ]];
     return card;
 }
@@ -1310,22 +1487,13 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     cell.backgroundColor = UIColor.clearColor;
     cell.contentView.backgroundColor = UIColor.clearColor;
     cell.selectionStyle = UITableViewCellSelectionStyleNone;
-    UIStackView *cards = [[UIStackView alloc] initWithFrame:CGRectZero];
-    cards.translatesAutoresizingMaskIntoConstraints = NO;
-    cards.axis = UILayoutConstraintAxisHorizontal;
-    cards.alignment = UIStackViewAlignmentFill;
-    cards.distribution = UIStackViewDistributionFillEqually;
-    cards.spacing = 10;
-    NSUInteger first = (NSUInteger)indexPath.row * 2;
-    [cards addArrangedSubview:[self patchCardAtIndex:first]];
-    if (first + 1 < _patches.count) [cards addArrangedSubview:[self patchCardAtIndex:first + 1]];
-    else [cards addArrangedSubview:[UIView new]];
-    [cell.contentView addSubview:cards];
+    UIView *card = [self patchCardAtIndex:(NSUInteger)indexPath.row];
+    [cell.contentView addSubview:card];
     [NSLayoutConstraint activateConstraints:@[
-        [cards.leadingAnchor constraintEqualToAnchor:cell.contentView.leadingAnchor constant:14],
-        [cards.trailingAnchor constraintEqualToAnchor:cell.contentView.trailingAnchor constant:-14],
-        [cards.topAnchor constraintEqualToAnchor:cell.contentView.topAnchor constant:7],
-        [cards.bottomAnchor constraintEqualToAnchor:cell.contentView.bottomAnchor constant:-7],
+        [card.leadingAnchor constraintEqualToAnchor:cell.contentView.leadingAnchor constant:14],
+        [card.trailingAnchor constraintEqualToAnchor:cell.contentView.trailingAnchor constant:-14],
+        [card.topAnchor constraintEqualToAnchor:cell.contentView.topAnchor constant:7],
+        [card.bottomAnchor constraintEqualToAnchor:cell.contentView.bottomAnchor constant:-7],
     ]];
     return cell;
 }
