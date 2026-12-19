@@ -1305,15 +1305,15 @@ WQPrismPalette *wq_prism_palette(BOOL dark)
         return p;
     }
     if (dark) {
-        p.baseTop = [UIColor colorWithRed:0.024 green:0.033 blue:0.062 alpha:1];
-        p.baseBottom = [UIColor colorWithRed:0.043 green:0.063 blue:0.125 alpha:1];
-        p.glows = @[[UIColor colorWithRed:0.30 green:0.42 blue:0.95 alpha:0.62], [UIColor colorWithRed:0.55 green:0.36 blue:0.95 alpha:0.48],
-                    [UIColor colorWithRed:0.12 green:0.76 blue:0.66 alpha:0.32], [UIColor colorWithRed:0.95 green:0.34 blue:0.60 alpha:0.22]];
+        p.baseTop = [UIColor colorWithRed:0.025 green:0.008 blue:0.015 alpha:1];
+        p.baseBottom = [UIColor colorWithRed:0.075 green:0.012 blue:0.027 alpha:1];
+        p.glows = @[[UIColor colorWithRed:0.88 green:0.08 blue:0.16 alpha:0.55], [UIColor colorWithRed:0.58 green:0.035 blue:0.09 alpha:0.42],
+                    [UIColor colorWithRed:0.95 green:0.20 blue:0.11 alpha:0.28], [UIColor colorWithRed:0.75 green:0.035 blue:0.20 alpha:0.22]];
     } else {
-        p.baseTop = [UIColor colorWithRed:0.92 green:0.95 blue:1.0 alpha:1];
-        p.baseBottom = [UIColor colorWithRed:0.86 green:0.91 blue:1.0 alpha:1];
-        p.glows = @[[UIColor colorWithRed:0.56 green:0.69 blue:1.0 alpha:0.48], [UIColor colorWithRed:0.78 green:0.65 blue:1.0 alpha:0.38],
-                    [UIColor colorWithRed:0.52 green:0.92 blue:0.84 alpha:0.30], [UIColor colorWithRed:1.0 green:0.72 blue:0.84 alpha:0.24]];
+        p.baseTop = [UIColor colorWithRed:1.0 green:0.95 blue:0.95 alpha:1];
+        p.baseBottom = [UIColor colorWithRed:0.96 green:0.88 blue:0.89 alpha:1];
+        p.glows = @[[UIColor colorWithRed:0.96 green:0.25 blue:0.30 alpha:0.35], [UIColor colorWithRed:0.78 green:0.12 blue:0.20 alpha:0.28],
+                    [UIColor colorWithRed:1.0 green:0.42 blue:0.24 alpha:0.22], [UIColor colorWithRed:0.82 green:0.10 blue:0.28 alpha:0.20]];
     }
     return p;
 }

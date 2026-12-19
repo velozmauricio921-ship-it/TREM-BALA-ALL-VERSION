@@ -685,7 +685,7 @@ static void wq_auth_validate(NSString *license, WQAuthCompletion completion)
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(appDidBecomeActive:) name:UIApplicationDidBecomeActiveNotification object:nil];
     self.title = @"TREM BALA";
     self.view.backgroundColor = [UIColor colorWithRed:0.025 green:0.045 blue:0.075 alpha:1.0];
-    self.view.tintColor = [UIColor colorWithRed:0.02 green:0.70 blue:0.82 alpha:1.0];
+    self.view.tintColor = [UIColor colorWithRed:0.94 green:0.16 blue:0.22 alpha:1.0];
     [self buildInterface];
     BOOL configured = wq_auth_is_configured();
     _licenseField.enabled = configured;

@@ -314,7 +314,7 @@ UIColor *wq_theme_accent(void)
     return [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traits) {
         WQTheme *theme = wq_active_theme();
         UIColor *accent = [theme appearanceDark:traits.userInterfaceStyle == UIUserInterfaceStyleDark].accent;
-        return accent ?: [UIColor colorWithRed:0.37 green:0.50 blue:1.0 alpha:1.0];
+        return accent ?: [UIColor colorWithRed:0.94 green:0.16 blue:0.22 alpha:1.0];
     }];
 }
 

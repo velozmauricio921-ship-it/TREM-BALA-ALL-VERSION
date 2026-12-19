@@ -8474,7 +8474,7 @@ static void wq_setup_hotdog_carrier(UIViewController *host, UIView *source, void
         image:[UIImage systemImageNamed:@"doc.text"] tag:4];
     holosNav.tabBarItem = [[UITabBarItem alloc] initWithTitle:WQLocalizedNullable(@"Holos")
         image:[UIImage systemImageNamed:@"viewfinder"] tag:1];
-    texturasNav.tabBarItem = [[UITabBarItem alloc] initWithTitle:WQLocalizedNullable(@"Texturas")
+    texturasNav.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Texturas"
         image:[UIImage systemImageNamed:@"person.fill"] tag:3];
     cleanNav.tabBarItem = [[UITabBarItem alloc] initWithTitle:WQLocalizedNullable(@"Clean")
         image:[UIImage systemImageNamed:@"sparkles"] tag:2];
