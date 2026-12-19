@@ -8459,29 +8459,29 @@ static void wq_setup_hotdog_carrier(UIViewController *host, UIView *source, void
 {
     [super viewDidLoad];
     WQPrismHomeViewController *home = [WQPrismHomeViewController new];
-    WQAppsViewController *apps = [WQAppsViewController new];
+    WQPatchViewController *holos = [[WQPatchViewController alloc] initWithSubcategory:@"Holos"];
+    WQPatchViewController *texturas = [[WQPatchViewController alloc] initWithSubcategory:@"Texturas"];
     WQCacheCleanerViewController *clean = [WQCacheCleanerViewController new];
-    WQPrismVaultViewController *vault = [WQPrismVaultViewController new];
-    WQPatchViewController *patches = [WQPatchViewController new];
+    WQPatchViewController *patches = [[WQPatchViewController alloc] initWithSubcategory:@"Aim"];
 
     WQNavigationController *homeNav = [[WQNavigationController alloc] initWithRootViewController:home];
-    WQNavigationController *appsNav = [[WQNavigationController alloc] initWithRootViewController:apps];
+    WQNavigationController *holosNav = [[WQNavigationController alloc] initWithRootViewController:holos];
+    WQNavigationController *texturasNav = [[WQNavigationController alloc] initWithRootViewController:texturas];
     WQNavigationController *cleanNav = [[WQNavigationController alloc] initWithRootViewController:clean];
-    WQNavigationController *vaultNav = [[WQNavigationController alloc] initWithRootViewController:vault];
     WQNavigationController *patchesNav = [[WQNavigationController alloc] initWithRootViewController:patches];
 
     homeNav.tabBarItem = [[UITabBarItem alloc] initWithTitle:WQLocalizedNullable(@"Home")
         image:[UIImage systemImageNamed:@"doc.text"] tag:4];
-    appsNav.tabBarItem = [[UITabBarItem alloc] initWithTitle:WQLocalizedNullable(@"Apps")
-        image:[UIImage systemImageNamed:@"square.grid.3x3.fill"] tag:1];
+    holosNav.tabBarItem = [[UITabBarItem alloc] initWithTitle:WQLocalizedNullable(@"Holos")
+        image:[UIImage systemImageNamed:@"viewfinder"] tag:1];
+    texturasNav.tabBarItem = [[UITabBarItem alloc] initWithTitle:WQLocalizedNullable(@"Texturas")
+        image:[UIImage systemImageNamed:@"person.fill"] tag:3];
     cleanNav.tabBarItem = [[UITabBarItem alloc] initWithTitle:WQLocalizedNullable(@"Clean")
         image:[UIImage systemImageNamed:@"sparkles"] tag:2];
-    vaultNav.tabBarItem = [[UITabBarItem alloc] initWithTitle:WQLocalizedNullable(@"Backups")
-        image:[UIImage systemImageNamed:@"clock.arrow.circlepath"] tag:3];
     patchesNav.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"External"
         image:[UIImage systemImageNamed:@"bandage.fill"] tag:0];
 
-    self.viewControllers = @[patchesNav, appsNav, cleanNav, vaultNav, homeNav];
+    self.viewControllers = @[patchesNav, holosNav, texturasNav, cleanNav, homeNav];
     self.selectedIndex = 0;
     self.delegate = self;
     self.tabBar.tintColor = wq_theme_accent();
