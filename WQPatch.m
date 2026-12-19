@@ -21,6 +21,7 @@ static UIImage *wq_patch_animated_gif(NSURL *url)
 {
     CGImageSourceRef source = CGImageSourceCreateWithURL((__bridge CFURLRef)url, NULL);
     if (!source) return nil;
+    size_t count = CGImageSourceGetCount(source);
     NSMutableArray<UIImage *> *frames = [NSMutableArray arrayWithCapacity:count];
     NSTimeInterval duration = 0;
     for (size_t index = 0; index < count; index++) {
