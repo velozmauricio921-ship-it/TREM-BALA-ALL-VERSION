@@ -194,9 +194,9 @@ xcrun actool "$ICON_CATALOG" --compile "$APP" --platform iphoneos \
     --errors --warnings --output-format human-readable-text >/dev/null || fail "actool could not compile the app icon"
 [[ -f "$APP/Assets.car" ]] || fail "actool wrote no Assets.car"
 cp "$ROOT/icons/AppIcon1024.png" "$APP/AppIcon1024.png"
-PATCHES_BANNER_SOURCE="$ROOT/Resources/PatchesBanner.gif"
+PATCHES_BANNER_SOURCE="$ROOT/icons/src/segundo.gif"
 if [[ ! -f "$PATCHES_BANNER_SOURCE" ]]; then
-    PATCHES_BANNER_SOURCE="$ROOT/icons/src/IMG_7378.gif"
+    PATCHES_BANNER_SOURCE="$ROOT/Resources/PatchesBanner.gif"
 fi
 [[ -f "$PATCHES_BANNER_SOURCE" ]] || fail "missing Patches banner GIF"
 cp "$PATCHES_BANNER_SOURCE" "$APP/PatchesBanner.gif"
