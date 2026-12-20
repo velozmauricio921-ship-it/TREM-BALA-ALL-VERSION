@@ -8453,6 +8453,53 @@ static void wq_setup_hotdog_carrier(UIViewController *host, UIView *source, void
 @interface WQPrismTabController : UITabBarController <UITabBarControllerDelegate>
 @end
 
+static UIImage *wq_ak47_tab_icon(void)
+{
+    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(32, 32)];
+    UIImage *image = [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        (void)context;
+        UIBezierPath *rifle = [UIBezierPath bezierPath];
+        [rifle moveToPoint:CGPointMake(2, 11)];
+        [rifle addLineToPoint:CGPointMake(10, 12)];
+        [rifle addLineToPoint:CGPointMake(12, 10)];
+        [rifle addLineToPoint:CGPointMake(22, 10)];
+        [rifle addLineToPoint:CGPointMake(23, 12)];
+        [rifle addLineToPoint:CGPointMake(29, 12)];
+        [rifle addLineToPoint:CGPointMake(29, 14)];
+        [rifle addLineToPoint:CGPointMake(22, 14)];
+        [rifle addLineToPoint:CGPointMake(22, 17)];
+        [rifle addLineToPoint:CGPointMake(19, 17)];
+        [rifle addLineToPoint:CGPointMake(18, 24)];
+        [rifle addLineToPoint:CGPointMake(15, 24)];
+        [rifle addLineToPoint:CGPointMake(15, 17)];
+        [rifle addLineToPoint:CGPointMake(11, 17)];
+        [rifle addLineToPoint:CGPointMake(10, 14)];
+        [rifle addLineToPoint:CGPointMake(2, 14)];
+        [rifle closePath];
+        [[UIColor blackColor] setFill];
+        [rifle fill];
+
+        UIBezierPath *magazine = [UIBezierPath bezierPath];
+        [magazine moveToPoint:CGPointMake(18, 16)];
+        [magazine addLineToPoint:CGPointMake(21, 16)];
+        [magazine addCurveToPoint:CGPointMake(24, 22) controlPoint1:CGPointMake(22, 17) controlPoint2:CGPointMake(23, 20)];
+        [magazine addCurveToPoint:CGPointMake(22, 26) controlPoint1:CGPointMake(26, 24) controlPoint2:CGPointMake(24, 27)];
+        [magazine addCurveToPoint:CGPointMake(18, 23) controlPoint1:CGPointMake(20, 25) controlPoint2:CGPointMake(19, 24)];
+        [magazine addLineToPoint:CGPointMake(17, 18)];
+        [magazine closePath];
+        [magazine fill];
+
+        UIBezierPath *sight = [UIBezierPath bezierPath];
+        [sight moveToPoint:CGPointMake(14, 10)];
+        [sight addLineToPoint:CGPointMake(14, 8)];
+        [sight addLineToPoint:CGPointMake(18, 8)];
+        [sight addLineToPoint:CGPointMake(18, 10)];
+        [sight closePath];
+        [sight fill];
+    }];
+    return [image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+}
+
 @implementation WQPrismTabController
 
 - (void)viewDidLoad
@@ -8473,13 +8520,13 @@ static void wq_setup_hotdog_carrier(UIViewController *host, UIView *source, void
     homeNav.tabBarItem = [[UITabBarItem alloc] initWithTitle:WQLocalizedNullable(@"Home")
         image:[UIImage systemImageNamed:@"doc.text"] tag:4];
     holosNav.tabBarItem = [[UITabBarItem alloc] initWithTitle:WQLocalizedNullable(@"Holos")
-        image:[UIImage systemImageNamed:@"viewfinder"] tag:1];
+        image:wq_ak47_tab_icon() tag:1];
     texturasNav.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Texturas"
         image:[UIImage systemImageNamed:@"person.fill"] tag:3];
     cleanNav.tabBarItem = [[UITabBarItem alloc] initWithTitle:WQLocalizedNullable(@"Clean")
         image:[UIImage systemImageNamed:@"sparkles"] tag:2];
     patchesNav.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"External"
-        image:[UIImage systemImageNamed:@"bandage.fill"] tag:0];
+        image:[UIImage systemImageNamed:@"scope"] tag:0];
 
     self.viewControllers = @[patchesNav, holosNav, texturasNav, cleanNav, homeNav];
     self.selectedIndex = 0;
@@ -8503,15 +8550,6 @@ static void wq_setup_hotdog_carrier(UIViewController *host, UIView *source, void
     if (![viewController isKindOfClass:WQNavigationController.class]) return YES;
     // It asked: the pop waits for the answer.
     return ![(WQNavigationController *)viewController wq_confirmLeavingEditorForHome];
-}
-
-- (void)viewDidAppear:(BOOL)animated
-{
-    [super viewDidAppear:animated];
-    if (self.viewControllers.count > 2) {
-        WQNavigationController *cleanNav = self.viewControllers[2];
-        cleanNav.tabBarItem.title = WQLocalizedNullable(@"Clean");
-    }
 }
 
 @end

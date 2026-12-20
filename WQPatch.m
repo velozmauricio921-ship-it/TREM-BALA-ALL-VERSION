@@ -825,7 +825,7 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
     self.tableView.rowHeight = 176;
     self.tableView.estimatedRowHeight = 176;
-    self.tableView.contentInset = UIEdgeInsetsMake(0, 0, 20, 0);
+    self.tableView.contentInset = UIEdgeInsetsMake(0, 0, wq_content_bottom_inset(self), 0);
     self.tableView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
     UINavigationBarAppearance *transparentAppearance = [UINavigationBarAppearance new];
     [transparentAppearance configureWithTransparentBackground];
@@ -1157,8 +1157,24 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
 - (void)viewDidLayoutSubviews
 {
     [super viewDidLayoutSubviews];
+    CGFloat bottomInset = wq_content_bottom_inset(self);
+    UITabBar *tabBar = self.tabBarController.tabBar;
+    if (tabBar && !tabBar.hidden && tabBar.window) {
+        CGRect tabBarFrame = [tabBar convertRect:tabBar.bounds toView:self.tableView];
+        if (CGRectGetMidY(tabBarFrame) >= CGRectGetMidY(self.tableView.bounds)) {
+            CGFloat overlap = CGRectGetMaxY(self.tableView.bounds) - CGRectGetMinY(tabBarFrame);
+            bottomInset = MAX(bottomInset, MAX(0.0, overlap) + 24.0);
+        }
+    }
+    if (fabs(self.tableView.contentInset.bottom - bottomInset) > 0.5) {
+        UIEdgeInsets insets = self.tableView.contentInset;
+        insets.bottom = bottomInset;
+        self.tableView.contentInset = insets;
+    }
+    if (fabs(self.tableView.verticalScrollIndicatorInsets.bottom - bottomInset) > 0.5)
+        self.tableView.verticalScrollIndicatorInsets = UIEdgeInsetsMake(0, 0, bottomInset, 0);
     CGFloat statusBarHeight = MAX(0.0, self.view.safeAreaInsets.top - CGRectGetHeight(self.navigationController.navigationBar.bounds));
-    CGFloat bannerTopInset = statusBarHeight + 44.0;
+    CGFloat bannerTopInset = statusBarHeight + 8.0;
     if (fabs(self.tableView.contentInset.top - bannerTopInset) > 0.5) {
         UIEdgeInsets insets = self.tableView.contentInset;
         insets.top = bannerTopInset;
