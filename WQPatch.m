@@ -46,20 +46,27 @@ static NSString *wq_patch_root(void)
     return root;
 }
 
-static NSString *wq_patch_banner_cache_path(void)
+static BOOL wq_patch_image_extension_valid(id extension)
 {
+    return [extension isEqual:@".png"] || [extension isEqual:@".jpg"] ||
+           [extension isEqual:@".jpeg"] || [extension isEqual:@".webp"];
+}
+
+static NSString *wq_patch_server_image_cache_path(NSString *packageID, NSString *extension)
+{
+    if (!packageID.length || ![[NSUUID alloc] initWithUUIDString:packageID] || !wq_patch_image_extension_valid(extension)) return nil;
     id configuredID = NSBundle.mainBundle.infoDictionary[@"WQAuthProfileID"];
     NSString *profileID = [configuredID isKindOfClass:NSString.class] ? configuredID : nil;
     if (!profileID.length) return nil;
     NSData *profileData = [profileID dataUsingEncoding:NSUTF8StringEncoding];
     uint8_t digest[CC_SHA256_DIGEST_LENGTH];
     CC_SHA256(profileData.bytes, (CC_LONG)profileData.length, digest);
-    NSMutableString *key = [NSMutableString stringWithCapacity:CC_SHA256_DIGEST_LENGTH * 2];
-    for (NSUInteger index = 0; index < CC_SHA256_DIGEST_LENGTH; index++) [key appendFormat:@"%02x", digest[index]];
-    NSString *cacheRoot = [NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject
-                           stringByAppendingPathComponent:@"PatchBanners"];
+    NSMutableString *profileKey = [NSMutableString stringWithCapacity:CC_SHA256_DIGEST_LENGTH * 2];
+    for (NSUInteger index = 0; index < CC_SHA256_DIGEST_LENGTH; index++) [profileKey appendFormat:@"%02x", digest[index]];
+    NSString *cacheRoot = [[NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject
+                            stringByAppendingPathComponent:@"PatchImages"] stringByAppendingPathComponent:profileKey];
     [NSFileManager.defaultManager createDirectoryAtPath:cacheRoot withIntermediateDirectories:YES attributes:nil error:nil];
-    return [cacheRoot stringByAppendingPathComponent:[key stringByAppendingPathExtension:@"gif"]];
+    return [cacheRoot stringByAppendingPathComponent:[packageID stringByAppendingString:extension]];
 }
 
 void wq_prepare_patch_storage(void) { (void)wq_patch_root(); }
@@ -146,6 +153,9 @@ static NSDictionary *wq_patch_read(NSString *folder, NSString **errorText)
     NSString *name = [dict[@"name"] isKindOfClass:NSString.class] && [dict[@"name"] length] ? dict[@"name"] : folder.lastPathComponent;
     NSMutableDictionary *patch = [@{ @"folder": folder, @"name": name, @"bundleID": bundleID, @"files": clean,
                                     @"subcategory": wq_patch_subcategory_for_name(dict[@"subcategory"], name) } mutableCopy];
+    if ([dict[@"serverPackageID"] isKindOfClass:NSString.class]) patch[@"serverPackageID"] = dict[@"serverPackageID"];
+    if (wq_patch_image_extension_valid(dict[@"serverImageExtension"]))
+        patch[@"serverImageExtension"] = dict[@"serverImageExtension"];
     return patch;
 }
 
@@ -341,6 +351,8 @@ static NSSet<NSString *> *wq_patch_reconcile_server_packages(NSArray<NSDictionar
         NSDictionary *candidate = candidates.firstObject;
         NSMutableDictionary *metadata = [candidate[@"metadata"] mutableCopy];
         metadata[@"serverPackageID"] = packageID;
+        if (wq_patch_image_extension_valid(item[@"imageExtension"]))
+            metadata[@"serverImageExtension"] = item[@"imageExtension"];
         NSData *updated = [NSJSONSerialization dataWithJSONObject:metadata options:NSJSONWritingPrettyPrinted | NSJSONWritingWithoutEscapingSlashes error:nil];
         if (updated) [updated writeToFile:[[candidate[@"path"] stringByAppendingPathComponent:@"patch.json"] stringByStandardizingPath] atomically:YES];
     }
@@ -357,10 +369,15 @@ static NSSet<NSString *> *wq_patch_reconcile_server_packages(NSArray<NSDictionar
             NSString *metadataPath = [folder stringByAppendingPathComponent:@"patch.json"];
             NSData *metadataData = [NSData dataWithContentsOfFile:metadataPath];
             id metadataObject = metadataData ? [NSJSONSerialization JSONObjectWithData:metadataData options:NSJSONReadingMutableContainers error:nil] : nil;
-            if (![metadataObject isKindOfClass:NSDictionary.class] || ![metadataObject[@"serverPackageID"] isEqualToString:packageID] ||
-                [metadataObject[@"subcategory"] isEqualToString:subcategory]) continue;
+            if (![metadataObject isKindOfClass:NSDictionary.class] || ![metadataObject[@"serverPackageID"] isEqualToString:packageID]) continue;
+            NSString *imageExtension = [item[@"imageExtension"] isKindOfClass:NSString.class] ? item[@"imageExtension"] : nil;
+            BOOL categoryChanged = ![metadataObject[@"subcategory"] isEqualToString:subcategory];
+            BOOL imageExtensionChanged = wq_patch_image_extension_valid(imageExtension) &&
+                ![metadataObject[@"serverImageExtension"] isEqualToString:imageExtension];
+            if (!categoryChanged && !imageExtensionChanged) continue;
             NSMutableDictionary *metadata = [metadataObject mutableCopy];
-            metadata[@"subcategory"] = subcategory;
+            if (categoryChanged) metadata[@"subcategory"] = subcategory;
+            if (wq_patch_image_extension_valid(imageExtension)) metadata[@"serverImageExtension"] = imageExtension;
             NSData *updated = [NSJSONSerialization dataWithJSONObject:metadata options:NSJSONWritingPrettyPrinted | NSJSONWritingWithoutEscapingSlashes error:nil];
             if (updated) [updated writeToFile:metadataPath atomically:YES];
         }
@@ -561,6 +578,8 @@ static NSArray<NSString *> *wq_patch_3105_install(NSDictionary *package, NSStrin
             metadata[@"subcategory"] = wq_patch_subcategory(package[@"subcategory"]);
         if ([package[@"serverPackageID"] isKindOfClass:NSString.class])
             metadata[@"serverPackageID"] = package[@"serverPackageID"];
+        if (wq_patch_image_extension_valid(package[@"serverImageExtension"]))
+            metadata[@"serverImageExtension"] = package[@"serverImageExtension"];
         NSData *json = [NSJSONSerialization dataWithJSONObject:metadata options:NSJSONWritingPrettyPrinted error:nil];
         if (!json || ![json writeToFile:[folder stringByAppendingPathComponent:@"patch.json"] atomically:YES]) {
             [fm removeItemAtPath:folder error:nil];
@@ -770,6 +789,7 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     UIImageView *_bannerView;
     UIStackView *_headerContentView;
     UIImage *_cardBackgroundImage;
+    NSMutableSet<NSString *> *_serverImageDownloadsInFlight;
     WQPatchPickerMode _pickerMode;
     BOOL _serverSyncInFlight;
     NSTimer *_serverSyncTimer;
@@ -793,6 +813,7 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     [super viewDidLoad];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(patchCatalogDidChange:) name:kWQPatchCatalogChangedNotification object:nil];
     self.title = nil;
+    _serverImageDownloadsInFlight = [NSMutableSet new];
     NSURL *backgroundURL = [NSBundle.mainBundle URLForResource:@"PatchesBanner" withExtension:@"gif"];
     _cardBackgroundImage = backgroundURL
         ? (UIAccessibilityIsReduceMotionEnabled() ? [UIImage imageWithContentsOfFile:backgroundURL.path] : wq_patch_animated_gif(backgroundURL))
@@ -840,42 +861,43 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
 {
     [self reload];
     [self syncServerPackages];
-    [self syncServerBanner];
 }
 
-- (void)syncServerBanner
+- (void)syncServerPackageImage:(NSDictionary *)package
 {
+    NSString *packageID = [package[@"id"] isKindOfClass:NSString.class] ? package[@"id"] : nil;
+    NSString *imageExtension = [package[@"imageExtension"] isKindOfClass:NSString.class] ? package[@"imageExtension"] : nil;
     NSString *token = wq_auth_access_token();
-    NSURL *url = wq_auth_api_endpoint(@"api/v1/packages/banner");
-    NSString *cachePath = wq_patch_banner_cache_path();
-    if (!token.length || !url || !cachePath.length) return;
+    NSString *cachePath = wq_patch_server_image_cache_path(packageID, imageExtension);
+    if (!cachePath.length || !token.length || [NSFileManager.defaultManager fileExistsAtPath:cachePath] ||
+        [_serverImageDownloadsInFlight containsObject:packageID]) return;
+    NSURL *url = wq_auth_api_endpoint([NSString stringWithFormat:@"api/v1/packages/%@/image", packageID]);
+    if (!url) return;
+    [_serverImageDownloadsInFlight addObject:packageID];
 
     NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
     request.HTTPMethod = @"GET";
-    request.cachePolicy = NSURLRequestReloadIgnoringLocalCacheData;
     [request setValue:[@"Bearer " stringByAppendingString:token] forHTTPHeaderField:@"Authorization"];
     [request setValue:wq_auth_device_id() forHTTPHeaderField:@"X-Device-ID"];
 
     __weak typeof(self) weakSelf = self;
     [[[NSURLSession sharedSession] dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         NSHTTPURLResponse *http = [response isKindOfClass:NSHTTPURLResponse.class] ? (NSHTTPURLResponse *)response : nil;
-        if (error || http.statusCode != 200 || data.length < 6 || data.length > 20 * 1024 * 1024) return;
-        const uint8_t *bytes = data.bytes;
-        if (memcmp(bytes, "GIF87a", 6) != 0 && memcmp(bytes, "GIF89a", 6) != 0) return;
-
-        dispatch_async(wq_io(), ^{
-            if (![data writeToFile:cachePath atomically:YES]) return;
-            UIImage *image = UIAccessibilityIsReduceMotionEnabled()
-                ? [UIImage imageWithContentsOfFile:cachePath]
-                : wq_patch_animated_gif([NSURL fileURLWithPath:cachePath]);
-            if (!image) image = [UIImage imageWithContentsOfFile:cachePath];
+        UIImage *image = !error && http.statusCode == 200 ? [UIImage imageWithData:data] : nil;
+        if (!image) {
             dispatch_async(dispatch_get_main_queue(), ^{
                 WQPatchViewController *strongSelf = weakSelf;
-                if (strongSelf && image) {
-                    strongSelf->_bannerView.image = image;
-                    strongSelf->_cardBackgroundImage = image;
-                    [strongSelf.tableView reloadData];
-                }
+                if (strongSelf) [strongSelf->_serverImageDownloadsInFlight removeObject:packageID];
+            });
+            return;
+        }
+        dispatch_async(wq_io(), ^{
+            BOOL saved = [data writeToFile:cachePath atomically:YES];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                WQPatchViewController *strongSelf = weakSelf;
+                if (!strongSelf) return;
+                [strongSelf->_serverImageDownloadsInFlight removeObject:packageID];
+                if (saved) [strongSelf.tableView reloadData];
             });
         });
     }] resume];
@@ -938,10 +960,7 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
         [heroBrand.bottomAnchor constraintEqualToAnchor:bannerFrame.bottomAnchor constant:-15],
     ]];
     if (!UIAccessibilityIsReduceMotionEnabled()) {
-        NSString *cachePath = wq_patch_banner_cache_path();
-        NSURL *gifURL = cachePath.length && [NSFileManager.defaultManager fileExistsAtPath:cachePath]
-            ? [NSURL fileURLWithPath:cachePath]
-            : [NSBundle.mainBundle URLForResource:@"PatchesBanner" withExtension:@"gif"];
+        NSURL *gifURL = [NSBundle.mainBundle URLForResource:@"PatchesBanner" withExtension:@"gif"];
         if (gifURL) {
             __weak UIImageView *weakBanner = gifBanner;
             dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
@@ -1025,23 +1044,6 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     [content addArrangedSubview:brandRow];
     [content addArrangedSubview:bannerFrame];
 
-    UIView *statusCard = [UIView new];
-    statusCard.translatesAutoresizingMaskIntoConstraints = NO;
-    statusCard.backgroundColor = [UIColor colorWithRed:0.045 green:0.012 blue:0.022 alpha:1.0];
-    statusCard.layer.cornerRadius = 19;
-    statusCard.layer.cornerCurve = kCACornerCurveContinuous;
-    statusCard.layer.borderWidth = 1;
-    statusCard.layer.borderColor = [UIColor colorWithRed:0.58 green:0.09 blue:0.15 alpha:0.55].CGColor;
-
-    UILabel *statusTitle = [UILabel new];
-    statusTitle.text = WQLocalized(@"Device Status").uppercaseString;
-    statusTitle.textColor = [UIColor colorWithRed:0.94 green:0.16 blue:0.22 alpha:1.0];
-    statusTitle.font = [UIFont systemFontOfSize:10 weight:UIFontWeightBold];
-     statusTitle.adjustsFontSizeToFitWidth = YES;
-
-    NSString *deviceLine = wq_device_line();
-    NSRange osMarker = [deviceLine rangeOfString:@" · iOS "];
-    NSString *deviceName = osMarker.location == NSNotFound ? deviceLine : [deviceLine substringToIndex:osMarker.location];
     NSString *keyTimeRemaining = WQLocalized(@"Unknown");
     NSDate *keyExpiryDate = wq_auth_license_expiry_date();
     if (keyExpiryDate) {
@@ -1053,54 +1055,6 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
         NSString *formatted = [timeFormatter stringFromTimeInterval:keyExpiryDate.timeIntervalSinceNow];
         if (formatted.length) keyTimeRemaining = formatted;
     }
-    NSArray<NSArray<NSString *> *> *rows = @[
-        @[@"apple.logo", @"iOS", UIDevice.currentDevice.systemVersion, @"0.94,0.16,0.22"],
-        @[@"iphone", @"Device", deviceName, @"0.88,0.12,0.20"],
-        @[@"checkmark.seal.fill", @"Supported", WQLocalized(@"Supported").uppercaseString, @"0.16,0.82,0.47"],
-        @[@"hourglass", @"Key", keyTimeRemaining, @"0.10,0.78,0.89"],
-    ];
-    UIStackView *statusRows = [[UIStackView alloc] initWithFrame:CGRectZero];
-    statusRows.axis = UILayoutConstraintAxisVertical;
-    statusRows.spacing = 8;
-    for (NSArray<NSString *> *row in rows) {
-        NSArray<NSString *> *components = [row[3] componentsSeparatedByString:@","];
-        UIColor *tint = [UIColor colorWithRed:components[0].doubleValue green:components[1].doubleValue blue:components[2].doubleValue alpha:1.0];
-        UIImageView *symbol = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:row[0]]];
-        symbol.translatesAutoresizingMaskIntoConstraints = NO;
-        symbol.contentMode = UIViewContentModeScaleAspectFit;
-        symbol.tintColor = tint;
-        [NSLayoutConstraint activateConstraints:@[[symbol.widthAnchor constraintEqualToConstant:17], [symbol.heightAnchor constraintEqualToConstant:17]]];
-        UILabel *key = [UILabel new];
-        key.text = WQLocalized(row[1]);
-        key.textColor = [UIColor colorWithWhite:1 alpha:0.58];
-        key.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
-        UILabel *value = [UILabel new];
-        value.text = row[2];
-        value.textColor = UIColor.whiteColor;
-        value.font = [UIFont systemFontOfSize:12 weight:UIFontWeightBold];
-        value.textAlignment = NSTextAlignmentRight;
-        value.lineBreakMode = NSLineBreakByTruncatingMiddle;
-        value.adjustsFontSizeToFitWidth = YES;
-        value.minimumScaleFactor = 0.78;
-        UIStackView *statusRow = [[UIStackView alloc] initWithArrangedSubviews:@[symbol, key, value]];
-        statusRow.axis = UILayoutConstraintAxisHorizontal;
-        statusRow.alignment = UIStackViewAlignmentCenter;
-        statusRow.spacing = 9;
-        [statusRow setCustomSpacing:4 afterView:key];
-        [statusRows addArrangedSubview:statusRow];
-    }
-    UIStackView *statusContent = [[UIStackView alloc] initWithArrangedSubviews:@[statusTitle, statusRows]];
-    statusContent.translatesAutoresizingMaskIntoConstraints = NO;
-    statusContent.axis = UILayoutConstraintAxisVertical;
-    statusContent.spacing = 12;
-    [statusCard addSubview:statusContent];
-    [NSLayoutConstraint activateConstraints:@[
-        [statusContent.topAnchor constraintEqualToAnchor:statusCard.topAnchor constant:15],
-        [statusContent.bottomAnchor constraintEqualToAnchor:statusCard.bottomAnchor constant:-15],
-        [statusContent.leadingAnchor constraintEqualToAnchor:statusCard.leadingAnchor constant:15],
-        [statusContent.trailingAnchor constraintEqualToAnchor:statusCard.trailingAnchor constant:-15],
-    ]];
-    [content addArrangedSubview:statusCard];
 
     UILabel *categoryLabel = [UILabel new];
     categoryLabel.text = _subcategory.uppercaseString;
@@ -1203,7 +1157,7 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
 {
     [super viewDidLayoutSubviews];
     CGFloat statusBarHeight = MAX(0.0, self.view.safeAreaInsets.top - CGRectGetHeight(self.navigationController.navigationBar.bounds));
-    CGFloat bannerTopInset = statusBarHeight + 8.0;
+    CGFloat bannerTopInset = statusBarHeight + 44.0;
     if (fabs(self.tableView.contentInset.top - bannerTopInset) > 0.5) {
         UIEdgeInsets insets = self.tableView.contentInset;
         insets.top = bannerTopInset;
@@ -1238,14 +1192,10 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
         dispatch_async(dispatch_get_main_queue(), ^{
             [weakSelf reload];
             [weakSelf syncServerPackages];
-            [weakSelf syncServerBanner];
         });
     });
 }
-
-- (void)viewDidAppear:(BOOL)animated
-{
-    [super viewDidAppear:animated];
+        NSURL *gifURL = [NSBundle.mainBundle URLForResource:@"PatchesBanner" withExtension:@"gif"];
     if (_serverSyncTimer) return;
     __weak typeof(self) weakSelf = self;
     _serverSyncTimer = [NSTimer scheduledTimerWithTimeInterval:60 repeats:YES block:^(NSTimer *__unused timer) {
@@ -1372,7 +1322,12 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     card.layer.borderColor = [UIColor colorWithRed:0.94 green:0.16 blue:0.22 alpha:0.82].CGColor;
     card.clipsToBounds = YES;
 
-    UIImageView *background = [[UIImageView alloc] initWithImage:_cardBackgroundImage];
+    NSString *packageImagePath = wq_patch_server_image_cache_path(patch[@"serverPackageID"], patch[@"serverImageExtension"]);
+    UIImage *packageImage = packageImagePath.length ? [UIImage imageWithContentsOfFile:packageImagePath] : nil;
+    UIImage *backgroundImage = packageImage ?: _cardBackgroundImage;
+    if (UIAccessibilityIsReduceMotionEnabled() && backgroundImage.images.count)
+        backgroundImage = backgroundImage.images.firstObject;
+    UIImageView *background = [[UIImageView alloc] initWithImage:backgroundImage];
     background.translatesAutoresizingMaskIntoConstraints = NO;
     background.contentMode = UIViewContentModeScaleAspectFill;
     background.clipsToBounds = YES;
@@ -1575,6 +1530,7 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
             dispatch_async(dispatch_get_main_queue(), ^{
                 WQPatchViewController *strongSelf = weakSelf;
                 if (!strongSelf) { gWQPatchServerSyncInFlight = NO; return; }
+                for (NSDictionary *item in serverPackages) [strongSelf syncServerPackageImage:item];
                 NSMutableArray<NSDictionary *> *pending = [NSMutableArray new];
                 for (NSDictionary *item in serverPackages) {
                     NSString *packageID = [item[@"id"] isKindOfClass:NSString.class] ? item[@"id"] : nil;
@@ -1657,6 +1613,8 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
                         patch[@"name"] = packageName.length ? packageName : patch[@"name"];
                         patch[@"subcategory"] = wq_patch_subcategory(item[@"subcategory"]);
                         patch[@"serverPackageID"] = packageID;
+                        if (wq_patch_image_extension_valid(item[@"imageExtension"]))
+                            patch[@"serverImageExtension"] = item[@"imageExtension"];
                         NSData *json = [NSJSONSerialization dataWithJSONObject:patch options:NSJSONWritingPrettyPrinted error:nil];
                         if (json) [json writeToFile:[folder stringByAppendingPathComponent:@"patch.json"] atomically:YES];
                         NSString *destination = [wq_patch_root() stringByAppendingPathComponent:folder.lastPathComponent];
@@ -1680,6 +1638,8 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
                     }
                     namedPackage[@"subcategory"] = wq_patch_subcategory(item[@"subcategory"]);
                     namedPackage[@"serverPackageID"] = packageID;
+                    if (wq_patch_image_extension_valid(item[@"imageExtension"]))
+                        namedPackage[@"serverImageExtension"] = item[@"imageExtension"];
                     NSString *installError = nil;
                     NSArray<NSString *> *created = wq_patch_3105_install(namedPackage, &installError);
                     success = created.count > 0;
