@@ -781,6 +781,7 @@ static BOOL gWQPatchServerSyncInFlight;
 typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker3105 };
 
 @interface WQPatchViewController () <UIDocumentPickerDelegate>
+- (void)syncServerPackages;
 @end
 
 @implementation WQPatchViewController {
@@ -1195,7 +1196,10 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
         });
     });
 }
-        NSURL *gifURL = [NSBundle.mainBundle URLForResource:@"PatchesBanner" withExtension:@"gif"];
+
+- (void)viewDidAppear:(BOOL)animated
+{
+    [super viewDidAppear:animated];
     if (_serverSyncTimer) return;
     __weak typeof(self) weakSelf = self;
     _serverSyncTimer = [NSTimer scheduledTimerWithTimeInterval:60 repeats:YES block:^(NSTimer *__unused timer) {
