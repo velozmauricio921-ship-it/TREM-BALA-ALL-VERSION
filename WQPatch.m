@@ -1411,10 +1411,12 @@ typedef NS_ENUM(NSInteger, WQPatchPickerMode) { WQPatchPickerDM, WQPatchPicker31
     UILabel *name = [UILabel new];
     name.text = WQVerbatim(patch[@"name"] ?: @"");
     name.textColor = UIColor.whiteColor;
-    name.font = [UIFont systemFontOfSize:15 weight:UIFontWeightBold];
+    name.font = [UIFont systemFontOfSize:18 weight:UIFontWeightBold];
     name.adjustsFontForContentSizeCategory = YES;
     name.numberOfLines = 2;
     name.lineBreakMode = NSLineBreakByTruncatingTail;
+    name.adjustsFontSizeToFitWidth = YES;
+    name.minimumScaleFactor = 0.78;
 
     UILabel *bundle = [UILabel new];
     bundle.text = [WQVerbatim(patch[@"bundleID"] ?: patch[@"error"] ?: @"") uppercaseString];
